@@ -41,7 +41,7 @@ spring:
       repositories.enabled: false
       # Redis only speeds things up, so callers give up quickly and carry on without it.
       timeout: 500ms
-      connect-timeout: 1s
+      connect-timeout: 500ms
   elasticsearch:
     connection-timeout: 1s
     socket-timeout: 3s
@@ -113,3 +113,19 @@ app:
   bloom:
     # Per shop. 100,000 entries at 0.1 % take about 180 KB in Redis.
     product-slugs: { expected-insertions: 100000, false-positive-rate: 0.001 }
+
+springdoc:
+  default-produces-media-type: application/json
+  swagger-ui:
+    path: /swagger-ui.html
+    oauth:
+      client-id: postman
+      use-pkce-with-authorization-code-grant: true
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+springdoc:
+  swagger-ui:
+    enabled: false

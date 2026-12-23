@@ -1,0 +1,60 @@
+{
+  "info": { "name": "Shop API", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "auth": { "type": "oauth2", "oauth2": [
+    { "key": "grant_type", "value": "authorization_code_with_pkce" },
+    { "key": "authUrl", "value": "{{keycloakUrl}}/realms/shop/protocol/openid-connect/auth" },
+    { "key": "accessTokenUrl", "value": "{{keycloakUrl}}/realms/shop/protocol/openid-connect/token" },
+    { "key": "refreshTokenUrl", "value": "{{keycloakUrl}}/realms/shop/protocol/openid-connect/token" },
+    { "key": "clientId", "value": "postman" },
+    { "key": "redirect_uri", "value": "https://oauth.pstmn.io/v1/callback" },
+    { "key": "scope", "value": "openid email profile" },
+    { "key": "tokenName", "value": "shop" },
+    { "key": "addTokenTo", "value": "header" }
+  ] },
+  "event": [
+    { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+      "// Newman passes a token in; in the Postman app the collection's OAuth2 login is used.",
+      "const token = pm.variables.get('accessToken');",
+      "if (token) pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token });"
+    ] } },
+    { "listen": "test", "script": { "type": "text/javascript", "exec": [
+      "if (pm.response.code >= 400) {",
+      "  pm.test('error has code and traceId', () => {",
+      "    const e = pm.response.json();",
+      "    pm.expect(e).to.have.property('code');",
+      "    pm.expect(e).to.have.property('traceId');",
+      "  });",
+      "}"
+    ] } }
+  ],
+  "flow": [
+    { "name": "Find a product", "method": "GET", "path": "/api/products?size=20", "test": [
+      "pm.test('200', () => pm.response.to.have.status(200));",
+      "const p = pm.response.json().data.items.find(i => i.stock !== 'OUT_OF_STOCK');",
+      "pm.test('something is in stock', () => pm.expect(p).to.be.an('object'));",
+      "pm.collectionVariables.set('productSlug', p.slug);"
+    ] },
+    { "name": "Product page", "method": "GET", "path": "/api/products/{{productSlug}}", "test": [
+      "pm.test('200', () => pm.response.to.have.status(200));",
+      "const p = pm.response.json().data;",
+      "const v = p.variants.find(x => x.stock !== 'OUT_OF_STOCK');",
+      "pm.test('has a variant in stock', () => pm.expect(v).to.be.an('object'));",
+      "pm.collectionVariables.set('variantId', v.id);",
+      "pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+    ] },
+    { "name": "Add to cart", "method": "POST", "path": "/api/cart/items",
+      "body": "{ \"variantId\": {{variantId}}, \"quantity\": 1 }",
+      "test": ["pm.test('in the cart', () => pm.expect(pm.response.json().data.itemCount).to.be.above(0));"] },
+    { "name": "Checkout", "method": "POST", "path": "/api/orders/checkout", "idempotent": true, "body": "ADDRESS", "test": [
+      "pm.test('201', () => pm.response.to.have.status(201));",
+      "pm.collectionVariables.set('orderId', pm.response.json().data.id);"
+    ] },
+    { "name": "Checkout again with the same key", "method": "POST", "path": "/api/orders/checkout", "idempotent": true, "body": "ADDRESS", "test": [
+      "pm.test('same order', () => pm.expect(pm.response.json().data.id).to.eql(pm.collectionVariables.get('orderId')));"
+    ] },
+    { "name": "Pay on delivery", "method": "POST", "path": "/api/payments/{{orderId}}/start", "body": "{ \"method\": \"COD\" }",
+      "test": ["pm.test('accepted', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"] },
+    { "name": "Get order", "method": "GET", "path": "/api/orders/{{orderId}}",
+      "test": ["pm.test('200', () => pm.response.to.have.status(200));"] }
+  ]
+}

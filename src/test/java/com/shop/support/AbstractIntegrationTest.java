@@ -31,8 +31,10 @@ public abstract class AbstractIntegrationTest {
     registry.add("DB_PASSWORD", () -> TestDatabase.OWNER_PASSWORD);
     registry.add("DB_APP_PASSWORD", () -> TestDatabase.APP_PASSWORD);
     registry.add("DB_PLATFORM_PASSWORD", () -> TestDatabase.PLATFORM_PASSWORD);
+    registry.add("spring.data.redis.host", TestRedis::host);
+    registry.add("spring.data.redis.port", TestRedis::port);
     registry.add("INTERNAL_API_TOKEN", () -> INTERNAL_TOKEN);
-    TestStores.register(registry);
+    registry.add("spring.data.mongodb.uri", TestMongo::uri);
     registry.add("app.messaging.relay-enabled", () -> false);
     registry.add("spring.kafka.bootstrap-servers", () -> "localhost:1");
     registry.add("spring.kafka.listener.auto-startup", () -> false);

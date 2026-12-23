@@ -1,5 +1,6 @@
 package com.shop.support;
 
+import java.time.Duration;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.elasticsearch.ElasticsearchContainer;
@@ -14,7 +15,8 @@ public abstract class AbstractMessagingTest extends AbstractIntegrationTest {
   protected static final ElasticsearchContainer ELASTIC =
       new ElasticsearchContainer("docker.elastic.co/elasticsearch/elasticsearch:8.15.0")
           .withEnv("xpack.security.enabled", "false")
-          .withEnv("ES_JAVA_OPTS", "-Xms512m -Xmx512m");
+          .withEnv("ES_JAVA_OPTS", "-Xms512m -Xmx512m")
+          .withStartupTimeout(Duration.ofMinutes(4)); // slow on a busy machine
 
   static {
     Startables.deepStart(KAFKA, ELASTIC).join();
