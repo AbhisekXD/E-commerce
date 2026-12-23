@@ -121,7 +121,7 @@ class MediaIT extends AbstractMessagingTest {
   void severalPhotosOfOneProductCanBeConfirmedAtTheSameTime() throws Exception {
     var keys = new ArrayList<String>();
     for (int i = 0; i < 6; i++) {
-      keys.add(upload(TestImages.image("png", 700, 700)));
+      keys.add(upload(TestImages.image("jpg", 700, 700)));
     }
     try (var sellers = Executors.newVirtualThreadPerTaskExecutor()) {
       var confirmed = keys.stream().map(key -> sellers.submit(() -> id(confirm(key, null)))).toList();
