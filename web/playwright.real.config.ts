@@ -14,7 +14,7 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   use: { baseURL: "http://shop-a.localhost:3000", channel: "chrome", viewport: { width: 1280, height: 900 } },
   webServer: {
-    command: "node scripts/start.mjs", url: "http://localhost:3000/api/health", reuseExistingServer: false, stderr: "pipe", stdout: "ignore",
+    command: "node scripts/start.mjs", url: "http://localhost:3000/api/health", reuseExistingServer: !process.env.CI, stderr: "pipe", stdout: "ignore",
     env: {
       API_INTERNAL_URL: process.env.API_INTERNAL_URL ?? "http://localhost:8080", LIVE_INTERNAL_URL: "http://localhost:8090", MEDIA_ORIGIN: "http://localhost:9000",
       KEYCLOAK_ISSUER: "http://localhost:8180/realms/shop", KEYCLOAK_CLIENT_ID: "shop-web",

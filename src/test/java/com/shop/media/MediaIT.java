@@ -27,7 +27,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.UUID;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -113,6 +115,22 @@ class MediaIT extends AbstractMessagingTest {
     assertThat(storage.stat(key)).isEmpty();
     assertThat(storage.stat(small)).isEmpty();
     mvc.perform(get("/api/products").with(shop.here())).andExpect(jsonPath("$.data.items[0].imageUrl").isEmpty());
+  }
+
+  @Test
+  void severalPhotosOfOneProductCanBeConfirmedAtTheSameTime() throws Exception {
+    var keys = new ArrayList<String>();
+    for (int i = 0; i < 6; i++) {
+      keys.add(upload(TestImages.image("png", 700, 700)));
+    }
+    try (var sellers = Executors.newVirtualThreadPerTaskExecutor()) {
+      var confirmed = keys.stream().map(key -> sellers.submit(() -> id(confirm(key, null)))).toList();
+      for (var one : confirmed) {
+        assertThat(one.get()).isPositive();
+      }
+    }
+    mvc.perform(get("/api/admin/products/" + product.id()).with(shop.here()).with(seller))
+        .andExpect(jsonPath("$.data.images", hasSize(6)));
   }
 
   @Test

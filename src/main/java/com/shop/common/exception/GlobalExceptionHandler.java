@@ -2,6 +2,9 @@ package com.shop.common.exception;
 
 import com.shop.common.response.ErrorResponse;
 import com.shop.common.util.StringUtils;
+import jakarta.persistence.LockTimeoutException;
+import jakarta.persistence.OptimisticLockException;
+import jakarta.persistence.PessimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Clock;
@@ -111,7 +114,9 @@ public class GlobalExceptionHandler {
     return build(ErrorCode.NOT_ACCEPTABLE, null, req, NOTHING, ex.getHeaders());
   }
 
-  @ExceptionHandler({OptimisticLockingFailureException.class, PessimisticLockingFailureException.class})
+  /** The JPA types arrive as they are when the entity manager is used directly. */
+  @ExceptionHandler({OptimisticLockingFailureException.class, PessimisticLockingFailureException.class,
+    OptimisticLockException.class, PessimisticLockException.class, LockTimeoutException.class})
   ResponseEntity<ErrorResponse> locking(Exception ex, HttpServletRequest req) {
     log.info("Lock conflict at {}: {}", req.getRequestURI(), ex.getClass().getSimpleName());
     return build(ErrorCode.CONCURRENT_MODIFICATION, null, req, NOTHING);

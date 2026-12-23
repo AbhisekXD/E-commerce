@@ -46,9 +46,11 @@ class ProductChanges implements ProductImagePort {
   @Override
   @Transactional
   public void productChanged(Long productId) {
+    em.flush();
+    // Locked before it is read, or a photo being resized in the background would make the seller's upload fail.
+    products.lockRow(productId);
     Product p = Preconditions.requireFound(products.findById(productId), "Product", productId);
     // Price, image and category changes do not touch the product row, so its version is raised explicitly.
-    em.flush();
     em.lock(p, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
     List<BigDecimal> prices = p.activeVariants().stream().map(ProductVariant::getPrice).toList();
     var images = media.imagesOf(List.of(productId)).getOrDefault(productId, List.of());

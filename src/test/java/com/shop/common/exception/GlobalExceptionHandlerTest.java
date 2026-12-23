@@ -87,6 +87,7 @@ class GlobalExceptionHandlerTest {
   static Stream<Arguments> mappedExceptions() {
     return Stream.of(
         Arguments.of(new ObjectOptimisticLockingFailureException("Order", 1), 409, "CONCURRENT_MODIFICATION"),
+        Arguments.of(new jakarta.persistence.OptimisticLockException("secret"), 409, "CONCURRENT_MODIFICATION"),
         Arguments.of(new CannotAcquireLockException("secret"), 409, "CONCURRENT_MODIFICATION"),
         Arguments.of(new DataIntegrityViolationException("secret"), 409, "DUPLICATE_RESOURCE"),
         Arguments.of(new AccessDeniedException("secret"), 403, "FORBIDDEN"),

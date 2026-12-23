@@ -1,6 +1,6 @@
 // Fills the two local demo shops through the seller API: categories, products, stock and drawn pictures.
 // Usage (API, Keycloak and MinIO running): TEST_USER_PASSWORD=... node --env-file=.env scripts/seed-demo.mjs
-// Products that already exist are left alone, so it can be run again.
+// Products that already exist are left alone, so it can be run again. Add --pictures to draw their pictures anew.
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -14,7 +14,6 @@ if (!password || !internalToken) throw new Error('Set TEST_USER_PASSWORD and INT
 // Node cannot resolve *.localhost on Windows, so the shop is named by header, as the web server does.
 const api = `http://localhost:${port}/api`;
 
-const PLATE = '#E6EEED';
 const INK = '#14262A';
 /** Mixes a colour with black or white, for folds and shadows. */
 const mix = (hex, other, part) => '#' + [1, 3, 5].map(i => Math.round(
@@ -27,11 +26,12 @@ const draw = {
   tshirt: c => `<path d="M420 250 L300 310 L200 500 L310 560 L350 490 L350 960 L850 960 L850 490 L890 560 L1000 500 L900 310 L780 250 C740 330 460 330 420 250Z" fill="${c}"/>
     <path d="M420 250 C460 330 740 330 780 250 L750 240 C710 295 490 295 450 240Z" fill="${dark(c)}"/>
     <path d="M350 490 L365 420 M850 490 L835 420" stroke="${dark(c)}" stroke-width="6" fill="none"/>`,
-  kurta: c => `<path d="M440 160 L330 210 L210 560 L310 600 L375 430 L340 1060 L570 1060 L590 900 L610 900 L630 1060 L860 1060 L825 430 L890 600 L990 560 L870 210 L760 160 C720 215 480 215 440 160Z" fill="${c}"/>
+  kurta: c => `<path d="M440 160 L330 210 L210 560 L310 600 L375 430 L335 1060 Q600 1085 865 1060 L825 430 L890 600 L990 560 L870 210 L760 160 C720 215 480 215 440 160Z" fill="${c}"/>
     <path d="M575 200 H625 V520 H575Z" fill="${dark(c, 0.12)}"/>
     ${[260, 330, 400, 470].map(y => `<circle cx="600" cy="${y}" r="9" fill="${light(c, 0.7)}"/>`).join('')}
     <path d="M440 160 C480 215 720 215 760 160 L745 140 C700 180 500 180 455 140Z" fill="${dark(c)}"/>
-    <path d="M345 1020 H572 M628 1020 H856" stroke="${light(c, 0.6)}" stroke-width="10"/>`,
+    <path d="M338 1022 Q600 1046 862 1022" stroke="${light(c, 0.6)}" stroke-width="10" fill="none"/>
+    <path d="M392 860 L384 1062 M808 860 L816 1062" stroke="${dark(c, 0.3)}" stroke-width="7"/>`,
   bottle: c => `<rect x="520" y="150" width="160" height="110" rx="14" fill="${INK}"/><rect x="540" y="260" width="120" height="50" fill="#B9C4C6"/>
     <path d="M540 300 H660 C720 330 750 370 750 430 V1000 Q750 1050 700 1050 H500 Q450 1050 450 1000 V430 C450 370 480 330 540 300Z" fill="${c}"/>
     <rect x="490" y="440" width="34" height="520" rx="17" fill="${light(c, 0.4)}"/><rect x="450" y="1000" width="300" height="50" rx="20" fill="${dark(c)}"/>`,
@@ -54,8 +54,9 @@ const draw = {
   organiser: c => `<path d="M340 420 L860 420 L910 900 H290Z" fill="${dark(c)}"/><path d="M400 260 V560 M470 220 V560 M540 280 V560" stroke="#0B5C63" stroke-width="30"/>
     <path d="M650 300 H790 V560 H650Z" fill="#F7F4EC"/><path d="M310 560 H890 L910 900 H290Z" fill="${c}"/><path d="M595 560 V900" stroke="${dark(c)}" stroke-width="10"/>`,
 };
+/** Transparent, because the web app puts its own colour behind every product. */
 const picture = (kind, colour) => sharp(Buffer.from(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1600" height="1600"><rect width="1200" height="1200" fill="${PLATE}"/>${draw[kind](colour)}</svg>`))
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1600" height="1600">${draw[kind](colour)}</svg>`))
   .png({ compressionLevel: 9 }).toBuffer();
 
 const shops = [
@@ -137,11 +138,16 @@ async function seed(shop) {
 
   for (const p of [...shop.products].reverse()) { // newest first in the shop
     const created = await send('/admin/products', body(p, ids[p.category]));
+    let product = created.data;
     if (created.status === 409) {
-      console.log(`${shop.host}: ${p.name} is already there`);
-      continue;
+      if (!process.argv.includes('--pictures')) {
+        console.log(`${shop.host}: ${p.name} is already there`);
+        continue;
+      }
+      const found = (await json(`${api}/admin/products?q=${encodeURIComponent(p.name)}`, { headers })).data.items.find(i => i.slug === slugOf(p.name));
+      product = (await json(`${api}/admin/products/${found.id}`, { headers })).data;
+      for (const image of product.images) await json(`${api}/admin/media/${image.id}`, { method: 'DELETE', headers });
     }
-    const product = created.data;
     const colours = product.options.find(o => o.name === 'Colour').values;
     for (const value of colours) {
       const png = await picture(p.kind, p.colours[value.value]);

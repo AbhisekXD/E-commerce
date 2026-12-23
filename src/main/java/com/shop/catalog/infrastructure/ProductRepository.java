@@ -22,6 +22,10 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
   @Query("select p.id as id, p.slug as slug from Product p where p.id > :lastId order by p.id")
   List<SlugRow> findSlugsAfter(@Param("lastId") Long lastId, Limit limit);
 
+  /** Makes changes to one product wait for each other. NO KEY: a new image row already holds a key lock on it. */
+  @Query(value = "SELECT id FROM products WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
+  Optional<Long> lockRow(@Param("id") Long id);
+
   boolean existsBySlug(String slug);
 
   boolean existsByCategoryId(Long categoryId);
