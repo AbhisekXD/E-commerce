@@ -2,6 +2,7 @@ package com.shop.common.messaging;
 
 import java.time.Duration;
 import java.util.stream.Stream;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.config.TopicConfig;
@@ -17,6 +18,7 @@ import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(MessagingProperties.class)
+@Slf4j
 class KafkaConfig {
 
   /** Replicas follow the broker default: 1 on a single broker, more once there are more brokers. */
@@ -38,12 +40,16 @@ class KafkaConfig {
   /** Retries with growing pauses, then parks the message with its error in {@code <topic>.DLT} and moves on. */
   @Bean
   DefaultErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> template, MessagingProperties properties) {
-    var recoverer = new DeadLetterPublishingRecoverer(template,
+    var deadLetters = new DeadLetterPublishingRecoverer(template,
         (message, e) -> new TopicPartition(message.topic() + Topics.DLT_SUFFIX, message.partition()));
     var backOff = new ExponentialBackOffWithMaxRetries(properties.retry().maxRetries());
     backOff.setInitialInterval(properties.retry().initialInterval().toMillis());
     backOff.setMaxInterval(properties.retry().maxInterval().toMillis());
-    var handler = new DefaultErrorHandler(recoverer, backOff);
+    var handler = new DefaultErrorHandler((message, e) -> {
+      log.error("Giving up on {}-{}@{}, moved to its dead-letter topic", message.topic(), message.partition(),
+          message.offset(), e);
+      deadLetters.accept(message, e);
+    }, backOff);
     handler.addNotRetryableExceptions(IllegalArgumentException.class); // unreadable: trying again cannot help
     return handler;
   }

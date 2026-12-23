@@ -18,7 +18,13 @@ import org.springframework.test.context.DynamicPropertySource;
  * the container's superuser, which bypasses Row-Level Security and would make isolation tests pass
  * for the wrong reason.
  */
-@SpringBootTest
+// Properties here and not below, because dynamic ones could not be replaced by a subclass.
+@SpringBootTest(properties = {
+    "app.messaging.relay-enabled=false",
+    "spring.kafka.bootstrap-servers=localhost:1",
+    "spring.kafka.listener.auto-startup=false",
+    "spring.kafka.admin.auto-create=false",
+    "spring.elasticsearch.uris=http://localhost:1"})
 @AutoConfigureMockMvc
 public abstract class AbstractIntegrationTest {
 
@@ -35,11 +41,6 @@ public abstract class AbstractIntegrationTest {
     registry.add("spring.data.redis.host", TestRedis::host);
     registry.add("spring.data.redis.port", TestRedis::port);
     registry.add("spring.data.mongodb.uri", TestMongo::uri);
-    registry.add("app.messaging.relay-enabled", () -> false);
-    registry.add("spring.kafka.bootstrap-servers", () -> "localhost:1");
-    registry.add("spring.kafka.listener.auto-startup", () -> false);
-    registry.add("spring.kafka.admin.auto-create", () -> false);
-    registry.add("spring.elasticsearch.uris", () -> "http://localhost:1");
     registry.add("spring.data.redis.timeout", () -> "5s"); // many test threads share a busy machine
     registry.add("S3_ENDPOINT", TestStorage::endpoint);
     registry.add("MEDIA_CDN_URL", () -> TestStorage.endpoint() + "/" + TestStorage.BUCKET);

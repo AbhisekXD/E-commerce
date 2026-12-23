@@ -19,6 +19,7 @@ import java.math.BigDecimal;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.elasticsearch.client.ResponseException;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
@@ -65,9 +66,9 @@ class ElasticProductIndex implements ProductIndex {
         createIndex(); // first product ever, or the cluster lost its data
         write(tenant, document, p.version());
       }
-    } catch (ElasticsearchException e) {
-      if (e.status() != CONFLICT) {
-        throw e;
+    } catch (ResponseException e) { // the client reports a conflict this way, not as ElasticsearchException
+      if (e.getResponse().getStatusLine().getStatusCode() != CONFLICT) {
+        throw new UncheckedIOException(e);
       }
       log.debug("Product {} is already indexed with a newer version", p.productId());
     } catch (IOException e) {
