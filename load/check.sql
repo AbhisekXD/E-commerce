@@ -8,6 +8,7 @@ LEFT JOIN stock_reservations r
 GROUP BY i.tenant_id, i.variant_id, i.reserved
 HAVING i.reserved <> COALESCE(SUM(r.quantity), 0);
 
-SELECT tenant_id, idempotency_key, count(*) FROM orders GROUP BY tenant_id, idempotency_key HAVING count(*) > 1;
+SELECT tenant_id, customer_id, idempotency_key, count(*)
+FROM orders GROUP BY tenant_id, customer_id, idempotency_key HAVING count(*) > 1;
 
-SELECT count(*) AS stuck_events FROM outbox WHERE processed_at IS NULL AND created_at < now() - interval '1 minute';
+SELECT count(*) AS stuck_events FROM outbox_events WHERE published_at IS NULL AND created_at < now() - interval '1 minute';

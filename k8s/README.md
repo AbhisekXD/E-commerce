@@ -20,6 +20,9 @@ before Keycloak, Kafka, MinIO and the live service were added; `scripts/size.sh`
 6. `kubectl apply -f k8s/cluster/`
 7. `scripts/size.sh && kubectl apply -k k8s/overlays/auto`
 
+Email verification is on in the production realm: set the SMTP server in Keycloak (Realm settings > Email) before
+opening, or nobody can finish registering.
+
 The API becomes ready only after the first migration, so continue with the release steps.
 
 ## Every release
@@ -46,4 +49,5 @@ copy the bucket to another provider (`mc mirror`) and rehearse a restore before 
 
 ## Load tests
 
-`load/browse.js` and `load/flash-sale.js`, then `load/check.sql`. Run them against staging, not production.
+`load/browse.js` and `load/flash-sale.js`, then `load/check.sql`. Run them against staging, not production:
+they log in through the `shop-cli` client, like `scripts/kc-token.sh`, and the production realm does not have it.

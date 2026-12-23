@@ -4,6 +4,7 @@ kind: ConfigMap
 metadata: { name: shop-config }
 data:
   # --- API. Spring reads these names directly, so no extra profile is needed. ---
+  SPRING_PROFILES_ACTIVE: prod
   PLATFORM_DOMAIN: example.com
   SERVER_FORWARD_HEADERS_STRATEGY: framework
   # Transaction pooling keeps no server-side prepared statements, hence prepareThreshold=0.
