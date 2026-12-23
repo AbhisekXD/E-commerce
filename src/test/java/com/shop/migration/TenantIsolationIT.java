@@ -176,6 +176,7 @@ class TenantIsolationIT extends AbstractIntegrationTest {
   void stockAndImagesStayInTheirShop() {
     long productA = newProduct(shopA, "t-shirt");
     long variantA = newVariant(shopA, productA, "TS-1", "499", null, "1");
+    long secondVariantA = newVariant(shopA, productA, "TS-2", "499", null, "2");
     long otherProductA = newProduct(shopA, "mug");
     long productB = newProduct(shopB, "t-shirt");
     long variantB = newVariant(shopB, productB, "TS-1", "499", null, "1");
@@ -192,7 +193,7 @@ class TenantIsolationIT extends AbstractIntegrationTest {
     assertRejected(FK_VIOLATION, () -> app.update(hold, shopA, variantB));
     assertRejected(FK_VIOLATION, () -> app.update(image, shopA, productB, shopA + "/b"));
     assertRejected(CHECK_VIOLATION, () -> app.update(image, shopA, productA, shopB));
-    assertRejected(FK_VIOLATION, () -> app.update(stock, shopA, otherProductA, variantA, 5));
+    assertRejected(FK_VIOLATION, () -> app.update(stock, shopA, otherProductA, secondVariantA, 5));
     assertRejected(CHECK_VIOLATION, () -> app.update("UPDATE inventory SET available = -1"));
     assertRejected(UNIQUE_VIOLATION, () -> app.update(hold, shopA, variantA));
 
