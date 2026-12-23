@@ -1,0 +1,63 @@
+# Sizes come from sizing.env (written by scripts/size.sh). Set your images below.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: shop
+resources: [../../base]
+images:
+  - { name: shop-api, newName: ghcr.io/your-user/shop-api, newTag: 1.0.0 }
+  - { name: shop-realtime, newName: ghcr.io/your-user/shop-realtime, newTag: 1.0.0 }
+  - { name: shop-web, newName: ghcr.io/your-user/shop-web, newTag: 1.0.0 }
+configMapGenerator:
+  - name: shop-sizing
+    envs: [sizing.env]
+    options: { disableNameSuffixHash: true }
+replacements:
+  - source: { kind: ConfigMap, name: shop-sizing, fieldPath: data.API_MAX }
+    targets:
+      - select: { kind: HorizontalPodAutoscaler, name: shop-api }
+        fieldPaths:
+          - spec.maxReplicas
+  - source: { kind: ConfigMap, name: shop-sizing, fieldPath: data.WEB_MAX }
+    targets:
+      - select: { kind: HorizontalPodAutoscaler, name: shop-web }
+        fieldPaths:
+          - spec.maxReplicas
+  - source: { kind: ConfigMap, name: shop-sizing, fieldPath: data.REALTIME_MAX }
+    targets:
+      - select: { kind: HorizontalPodAutoscaler, name: shop-realtime }
+        fieldPaths:
+          - spec.maxReplicas
+  - source: { kind: ConfigMap, name: shop-sizing, fieldPath: data.PG_MEMORY }
+    targets:
+      - select: { kind: StatefulSet, name: postgres }
+        fieldPaths:
+          - spec.template.spec.containers.[name=postgres].resources.requests.memory
+          - spec.template.spec.containers.[name=postgres].resources.limits.memory
+  - source: { kind: ConfigMap, name: shop-sizing, fieldPath: data.MONGO_MEMORY }
+    targets:
+      - select: { kind: StatefulSet, name: mongo }
+        fieldPaths:
+          - spec.template.spec.containers.[name=mongo].resources.requests.memory
+          - spec.template.spec.containers.[name=mongo].resources.limits.memory
+  - source: { kind: ConfigMap, name: shop-sizing, fieldPath: data.REDIS_MEMORY }
+    targets:
+      - select: { kind: StatefulSet, name: redis }
+        fieldPaths:
+          - spec.template.spec.containers.[name=redis].resources.requests.memory
+          - spec.template.spec.containers.[name=redis].resources.limits.memory
+  - source: { kind: ConfigMap, name: shop-sizing, fieldPath: data.ES_MEMORY }
+    targets:
+      - select: { kind: StatefulSet, name: elasticsearch }
+        fieldPaths:
+          - spec.template.spec.containers.[name=elasticsearch].resources.requests.memory
+          - spec.template.spec.containers.[name=elasticsearch].resources.limits.memory
+  - source: { kind: ConfigMap, name: shop-sizing, fieldPath: data.PG_MAX_CONNECTIONS }
+    targets:
+      - select: { kind: StatefulSet, name: postgres }
+        fieldPaths:
+          - spec.template.metadata.annotations.shop/max-connections
+  - source: { kind: ConfigMap, name: shop-sizing, fieldPath: data.PG_POOL_SIZE }
+    targets:
+      - select: { kind: Deployment, name: pgbouncer }
+        fieldPaths:
+          - spec.template.metadata.annotations.shop/pool-size

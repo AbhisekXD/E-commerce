@@ -1,0 +1,77 @@
+# Nightly dumps into the shop-backups bucket, removed after 7 days (rule set by the minio-init Job).
+# This bucket is on the same disk as the shop: copy it off the server too, see k8s/README.md.
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: postgres }
+spec:
+  schedule: "30 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata: { labels: { app: backup } }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+          initContainers:
+            - name: dump
+              image: postgres:16-alpine
+              env:
+                 - { name: PGPASSWORD, valueFrom: { secretKeyRef: { name: shop-secrets, key: DB_PASSWORD } } }
+              command: [sh, -ec, "for db in shop keycloak; do pg_dump -h postgres -U shop -Fc $db > /backup/$db-$(date +%F).dump; done"]
+              volumeMounts: [{ name: work, mountPath: /backup }]
+          containers:
+            - name: upload
+              image: quay.io/minio/minio:latest
+              env:
+                - { name: MC_CONFIG_DIR, value: /backup/.mc }
+                - { name: S3_ACCESS_KEY, valueFrom: { secretKeyRef: { name: shop-secrets, key: S3_ACCESS_KEY } } }
+                - { name: S3_SECRET_KEY, valueFrom: { secretKeyRef: { name: shop-secrets, key: S3_SECRET_KEY } } }
+              command: [sh, -ec, 'mc alias set store http://minio:9000 "$S3_ACCESS_KEY" "$S3_SECRET_KEY" > /dev/null; mc cp /backup/*.dump store/shop-backups/postgres/']
+              volumeMounts: [{ name: work, mountPath: /backup }]
+          volumes:
+            - { name: work, emptyDir: {} }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: mongo }
+spec:
+  schedule: "45 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata: { labels: { app: backup } }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+          initContainers:
+            - name: dump
+              image: mongo:7
+              env:
+                 - { name: MONGO_PASSWORD, valueFrom: { secretKeyRef: { name: shop-secrets, key: MONGO_PASSWORD } } }
+              command: [sh, -ec, "mongodump --quiet --uri=mongodb://shop:$MONGO_PASSWORD@mongo:27017/?authSource=admin --archive=/backup/mongo-$(date +%F).dump --gzip"]
+              volumeMounts: [{ name: work, mountPath: /backup }]
+          containers:
+            - name: upload
+              image: quay.io/minio/minio:latest
+              env:
+                - { name: MC_CONFIG_DIR, value: /backup/.mc }
+                - { name: S3_ACCESS_KEY, valueFrom: { secretKeyRef: { name: shop-secrets, key: S3_ACCESS_KEY } } }
+                - { name: S3_SECRET_KEY, valueFrom: { secretKeyRef: { name: shop-secrets, key: S3_SECRET_KEY } } }
+              command: [sh, -ec, 'mc alias set store http://minio:9000 "$S3_ACCESS_KEY" "$S3_SECRET_KEY" > /dev/null; mc cp /backup/*.dump store/shop-backups/mongo/']
+              volumeMounts: [{ name: work, mountPath: /backup }]
+          volumes:
+            - { name: work, emptyDir: {} }

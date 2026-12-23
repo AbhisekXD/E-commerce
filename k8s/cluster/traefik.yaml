@@ -1,0 +1,23 @@
+# Settings for the Traefik that ships with k3s. Applied once per cluster.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata: { name: traefik, namespace: kube-system }
+spec:
+  valuesContent: |-
+    service:
+      spec:
+        # Keeps the real client address, which the rate limits depend on.
+        externalTrafficPolicy: Local
+    ports:
+      web:
+        redirections:
+          entryPoint: { to: websecure, scheme: https, permanent: true }
+      websecure:
+        transport:
+          respondingTimeouts:
+            # Longer than the 30 minutes a live stream may stay open.
+            readTimeout: 35m
+            writeTimeout: 0s
+            idleTimeout: 35m
+        # Behind Cloudflare, list its address ranges here or every visitor shares Cloudflare's address:
+        # forwardedHeaders: { trustedIPs: [] }

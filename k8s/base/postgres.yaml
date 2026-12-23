@@ -1,0 +1,86 @@
+# Creates the separate Keycloak database on first start only.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: postgres-init }
+data:
+  10-keycloak.sh: |
+    #!/bin/sh
+    set -eu
+    psql -v ON_ERROR_STOP=1 -v password="$KEYCLOAK_DB_PASSWORD" -U "$POSTGRES_USER" -d "$POSTGRES_DB" <<'SQL'
+    CREATE USER keycloak WITH PASSWORD :'password';
+    CREATE DATABASE keycloak OWNER keycloak;
+    SQL
+---
+apiVersion: v1
+kind: Service
+metadata: { name: postgres }
+spec:
+  clusterIP: None
+  selector: { app: postgres }
+  ports: [{ name: main, port: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: postgres }
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector: { matchLabels: { app: postgres } }
+  template:
+    metadata:
+      labels: { app: postgres, tier: data }
+      # Changing a value here restarts the pod, so the setting and the running server never differ.
+      annotations: { shop/max-connections: "52" }
+    spec:
+      terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { fsGroup: 70, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports: [{ containerPort: 5432 }]
+          resources:
+            requests: { cpu: 250m, memory: 1904Mi }
+            limits: { memory: 1904Mi }
+          envFrom: [{ configMapRef: { name: shop-sizing } }]
+          env:
+            - { name: POSTGRES_DB, value: shop }
+            - { name: POSTGRES_USER, value: shop }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: shop-secrets, key: DB_PASSWORD } } }
+            - { name: KEYCLOAK_DB_PASSWORD, valueFrom: { secretKeyRef: { name: shop-secrets, key: KEYCLOAK_DB_PASSWORD } } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          args:
+            - postgres
+            - -c
+            - max_connections=$(PG_MAX_CONNECTIONS)
+            - -c
+            - shared_buffers=$(PG_SHARED_BUFFERS_MB)MB
+            - -c
+            - effective_cache_size=$(PG_EFFECTIVE_CACHE_MB)MB
+            - -c
+            - work_mem=8MB
+            - -c
+            - random_page_cost=1.1
+            - -c
+            - wal_compression=on
+            - -c
+            - checkpoint_completion_target=0.9
+            - -c
+            - shared_preload_libraries=pg_stat_statements
+            - -c
+            - log_min_duration_statement=200ms
+          startupProbe: { exec: { command: [pg_isready, -U, shop, -d, shop] }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { exec: { command: [pg_isready, -U, shop, -d, shop] }, periodSeconds: 5, timeoutSeconds: 3 }
+          livenessProbe: { exec: { command: [pg_isready, -U, shop, -d, shop] }, periodSeconds: 20, timeoutSeconds: 5, failureThreshold: 6 }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+      volumes:
+        - { name: init, configMap: { name: postgres-init } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources: { requests: { storage: 20Gi } }
