@@ -34,6 +34,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.awaitility.core.ConditionFactory;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -57,7 +58,12 @@ class EventFlowIT extends AbstractMessagingTest {
   @Autowired RedisConnectionFactory redis;
   @Autowired KafkaTemplate<String, String> kafka;
 
-  private final TestShop shop = TestShops.create();
+  private TestShop shop;
+
+  @BeforeEach
+  void createShop() {
+    shop = TestShops.create();
+  }
 
   private static ConditionFactory soon() {
     return await().atMost(Duration.ofSeconds(30)).pollInterval(Duration.ofMillis(100));

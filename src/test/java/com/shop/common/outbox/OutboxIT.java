@@ -11,6 +11,7 @@ import com.shop.support.TestDatabase;
 import com.shop.support.TestShops;
 import com.shop.support.TestShops.TestShop;
 import java.sql.SQLException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,7 +25,12 @@ class OutboxIT extends AbstractIntegrationTest {
   @Autowired EventPublisher publisher;
   @Autowired TransactionTemplate tx;
   @Autowired JdbcTemplate app;
-  private final TestShop shop = TestShops.create();
+  private TestShop shop;
+
+  @BeforeEach
+  void createShop() {
+    shop = TestShops.create();
+  }
 
   @Test
   void eventExistsExactlyWhenTheChangeCommits() throws SQLException {

@@ -21,6 +21,7 @@ import com.shop.support.TestShops;
 import com.shop.support.TestShops.TestShop;
 import java.math.BigDecimal;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
@@ -35,10 +36,17 @@ class NotificationIT extends AbstractIntegrationTest {
   @Autowired NotificationService service;
   @Autowired TransactionTemplate tx;
 
-  private final TestShop shop = TestShops.create();
   private final UUID subject = UUID.randomUUID();
-  private final long customer = TestCustomers.create(shop, subject);
-  private final RequestPostProcessor buyer = TestShops.user(shop, subject, "CUSTOMER");
+  private long customer;
+  private RequestPostProcessor buyer;
+  private TestShop shop;
+
+  @BeforeEach
+  void createShop() {
+    shop = TestShops.create();
+    customer = TestCustomers.create(shop, subject);
+    buyer = TestShops.user(shop, subject, "CUSTOMER");
+  }
 
   private void handle(DomainEvent event) {
     TenantContext.runAs(shop.id(), () -> tx.executeWithoutResult(s -> service.on(event)));

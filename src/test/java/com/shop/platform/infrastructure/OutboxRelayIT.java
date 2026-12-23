@@ -38,7 +38,7 @@ class OutboxRelayIT extends AbstractIntegrationTest {
   @Autowired MeterRegistry meters;
   @Autowired EventHousekeeping housekeeping;
 
-  private final TestShop shop = TestShops.create();
+  private TestShop shop;
   private final List<String> sent = new ArrayList<>();
   private String failing = "none";
   private SimpleLock lock;
@@ -47,6 +47,7 @@ class OutboxRelayIT extends AbstractIntegrationTest {
   @BeforeEach
   @SuppressWarnings("unchecked")
   void relayWithControllableKafka() {
+    shop = TestShops.create();
     // Another test context in this JVM may run the real relay on the same database: keep it out.
     lock = await().atMost(Duration.ofSeconds(30)).until(() -> locks.lock(new LockConfiguration(
         Instant.now(), "outbox-relay", Duration.ofMinutes(2), Duration.ZERO)), Optional::isPresent).orElseThrow();
