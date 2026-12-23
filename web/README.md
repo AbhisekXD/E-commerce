@@ -31,7 +31,9 @@ the list of allowed picture hosts is fixed at build time. Photo upload goes from
 ## Checks
 
 `npm run typecheck`, `npm run lint`, `npm run test:coverage` (80% lines), and `npm run e2e`. `npx playwright test -c playwright.keycloak.config.ts`
-tests the real login against the local Keycloak. The browser tests use the installed Chrome, the
+tests the real login against the local Keycloak. `npx playwright test -c playwright.real.config.ts` walks through buyer, seller and
+platform journeys on the running stack (after `npm run build`, with the variables of the root `.env` in the environment); it leaves test
+orders, a hidden product and a closed shop behind. The browser tests use the installed Chrome, the
 mock API and a build made with `MEDIA_ORIGIN=http://localhost:4010`.
 
 ## How it fits together
