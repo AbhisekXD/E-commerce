@@ -18,6 +18,9 @@ class MigrationStepsIT {
     "categories", "products", "product_options", "product_option_values", "product_variants", "variant_option_values"
   };
 
+  private static final String[] EVENTS = {"outbox_events", "processed_events", "shedlock"};
+  private static final String[] NOTIFICATIONS = {"notifications", "notification_order_owners"};
+
   @Test
   void eachMigrationMovesTheDatabaseFromTheExpectedStateToTheNext() {
     try (PostgreSQLContainer<?> pg = TestDatabase.newContainer()) {
@@ -40,7 +43,15 @@ class MigrationStepsIT {
       assertThat(tables(db)).hasSize(9).contains("customers").contains(CATALOG);
       assertThat(db.queryForObject("SELECT name FROM tenants WHERE slug = 'kept'", String.class)).isEqualTo("Kept");
 
-      assertThat(migrateTo(pg, "3")).as("running again changes nothing").isZero();
+      migrateTo(pg, "5"); // inventory and media, checked by their own modules' tests
+      assertThat(tables(db)).doesNotContain(EVENTS).doesNotContain(NOTIFICATIONS);
+      assertThat(migrateTo(pg, "6")).isEqualTo(1);
+      assertThat(tables(db)).contains(EVENTS).doesNotContain(NOTIFICATIONS);
+      assertThat(migrateTo(pg, "7")).isEqualTo(1);
+      assertThat(tables(db)).contains(NOTIFICATIONS);
+      assertThat(db.queryForObject("SELECT name FROM tenants WHERE slug = 'kept'", String.class)).isEqualTo("Kept");
+
+      assertThat(migrateTo(pg, "7")).as("running again changes nothing").isZero();
     }
   }
 
