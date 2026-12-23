@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
-const realm = readFileSync(new URL("../../../docker/keycloak/shop-realm.json", import.meta.url), "utf8");
+const realm = readFileSync(new URL("../../../keycloak/shop-realm.json", import.meta.url), "utf8");
 const password = process.env.SHOP_LOCAL_USER_PASSWORD ?? /SHOP_LOCAL_USER_PASSWORD:([^}]*)\}/.exec(realm)?.[1] ?? "";
 
 async function login(page: Page, start: string, user: string) {

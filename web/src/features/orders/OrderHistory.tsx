@@ -32,7 +32,7 @@ export function OrderHistory() {
               <p className="text-sm text-muted">{date(o.createdAt)}, {plural(o.lines.reduce((n, l) => n + l.quantity, 0), "item")}</p>
               <p className="truncate text-sm text-muted">{o.lines.map((l) => l.productName).join(", ")}</p>
             </div>
-            <div><OrderTag status={o.status} /></div>
+            <div><OrderTag order={o} /></div>
             <p className="num font-semibold sm:text-right">{money(o.total)}</p>
           </li>
         ))}

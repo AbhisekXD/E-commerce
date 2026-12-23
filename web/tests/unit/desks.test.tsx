@@ -71,7 +71,11 @@ it("creates a product from the form", async () => {
 }, 20_000);
 
 describe("product editor", () => {
-  const product: AdminProduct = { ...tshirt, active: true, version: 4, variants: tshirt.variants.map((x) => ({ ...x, active: true, version: 1, available: 7 })) };
+  const product: AdminProduct = {
+    id: 501, slug: tshirt.slug, name: tshirt.name, categoryId: 3, options: tshirt.options, active: true, version: 4, description: "Combed cotton", attributes: { Fabric: "Cotton" },
+    images: [{ id: 70, optionValueId: null, url: "/a.webp" }, { id: 71, optionValueId: 32, url: "/b.webp" }],
+    variants: tshirt.variants.map((x) => ({ ...x, label: "", active: true, version: 1, stock: 7 })),
+  };
   const editor = <ProductEditor product={product} categories={[{ id: 3, name: "T-shirts" }]} />;
   it("saves details and prices with their versions", async () => {
     const sent: unknown[] = [];
@@ -79,7 +83,7 @@ describe("product editor", () => {
     show(editor);
     await userEvent.click(screen.getByRole("checkbox", { name: "Show in the shop" }));
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(sent[0]).toMatchObject({ active: false, version: 4, attributes: { Fabric: "Cotton" } }));
+    await waitFor(() => expect(sent[0]).toMatchObject({ active: false, version: 4, description: "Combed cotton", attributes: { Fabric: "Cotton" } }));
     const row = screen.getByRole("heading", { name: "L / Red" }).closest("li") as HTMLElement;
     await userEvent.clear(within(row).getByLabelText("Price"));
     await userEvent.type(within(row).getByLabelText("Price"), "900");
@@ -87,7 +91,7 @@ describe("product editor", () => {
     expect(within(row).getByText(/lower than the price/)).toBeVisible();
     await userEvent.clear(within(row).getByLabelText("MRP"));
     await userEvent.click(within(row).getByRole("button", { name: "Save L / Red" }));
-    await waitFor(() => expect(sent[1]).toEqual({ price: 900, mrp: null, active: true, version: 1 }));
+    await waitFor(() => expect(sent[1]).toEqual({ price: 900, mrp: 900, active: true, version: 1 }));
   });
   it("uploads a photo straight to storage, then confirms it", async () => {
     const steps: string[] = [];
@@ -99,6 +103,18 @@ describe("product editor", () => {
     await userEvent.upload(screen.getByLabelText("Add photo for Blue"), new File(["x"], "a.png", { type: "image/png" }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(steps).toEqual(["ticket", "put image/png", '{"productId":501,"key":"k1","optionValueId":32}']);
+  });
+  it("removes a photo only after asking", async () => {
+    const gone: string[] = [];
+    server.use(http.delete(api("/admin/media/:id"), ({ params }) => { gone.push(String(params.id)); return new Response(null, { status: 204 }) as never; }));
+    show(editor);
+    await userEvent.click(screen.getByRole("button", { name: "Remove Blue, photo 1" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText(/Blue, photo 1 disappears/)).toBeVisible();
+    expect(gone).toEqual([]);
+    await userEvent.click(dialog.getByRole("button", { name: "Remove photo" }));
+    expect(await screen.findByText("Photo removed")).toBeVisible();
+    expect(gone).toEqual(["71"]);
   });
   it("checks type and size first", () => {
     expect(fileProblem({ type: "image/svg+xml", size: 5 })).toMatch(/JPEG/);
@@ -129,7 +145,7 @@ it("manages categories", async () => {
 it("adjusts stock, but not below zero", async () => {
   let sent: unknown;
   server.use(http.post(api("/admin/inventory/5001/adjust"), async ({ request }) => { sent = await request.json(); return ok({}); }));
-  show(<AdjustStock row={{ variantId: 5001, productName: "Tee", label: "L", sku: "X", available: 3, reserved: 0, status: "LOW_STOCK" }} />);
+  show(<AdjustStock row={{ variantId: 5001, productId: 501, productName: "Tee", label: "L", sku: "X", available: 3, reserved: 0, status: "LOW_STOCK" }} />);
   await userEvent.click(screen.getByRole("button", { name: "Adjust stock of Tee, L" }));
   await userEvent.click(await screen.findByRole("radio", { name: "Remove units" }));
   await userEvent.type(screen.getByLabelText("Units"), "4");
@@ -144,7 +160,7 @@ it("adjusts stock, but not below zero", async () => {
 it("moves an order forward and asks before a refund", async () => {
   const sent: string[] = [];
   server.use(http.patch(api("/admin/orders/7/status"), async ({ request }) => { sent.push(await request.text()); return ok({}); }));
-  const { unmount } = show(<OrderActions orderId={7} status="PAID" />);
+  const { unmount } = show(<OrderActions orderId={7} status="PAID" paymentMethod="RAZORPAY" />);
   await userEvent.click(screen.getByRole("button", { name: "Mark as shipped" }));
   await waitFor(() => expect(sent).toEqual(['{"status":"SHIPPED"}']));
   await userEvent.click(screen.getByRole("button", { name: "Refund" }));
@@ -152,8 +168,13 @@ it("moves an order forward and asks before a refund", async () => {
   await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Refund" }));
   await waitFor(() => expect(sent[1]).toBe('{"status":"REFUNDED"}'));
   unmount();
-  show(<OrderActions orderId={7} status="CANCELLED" />);
+  const closed = show(<OrderActions orderId={7} status="CANCELLED" paymentMethod={null} />);
   expect(screen.getByText("This order is closed.")).toBeVisible();
+  closed.unmount();
+  // Cash that was never collected is not "refunded".
+  show(<OrderActions orderId={7} status="PAID" paymentMethod="COD" />);
+  await userEvent.click(screen.getByRole("button", { name: "Call off order" }));
+  expect(await screen.findByText(/No money was collected/)).toBeVisible();
 });
 
 it("gives the revenue chart a table, and says so when there is nothing", () => {
@@ -173,6 +194,10 @@ describe("platform", () => {
     const form = within(await screen.findByRole("dialog"));
     await userEvent.click(form.getByRole("button", { name: "Create shop" }));
     expect(form.getByText("Enter the shop's name")).toBeVisible();
+    await userEvent.type(form.getByLabelText("Name"), "Media");
+    await userEvent.click(form.getByRole("button", { name: "Create shop" }));
+    expect(form.getByText("This address is reserved for the platform")).toBeVisible();
+    await userEvent.clear(form.getByLabelText("Name"));
     await userEvent.type(form.getByLabelText("Name"), "Neem House");
     expect(form.getByLabelText("Address")).toHaveValue("neem-house");
     await userEvent.click(form.getByRole("button", { name: "Create shop" }));

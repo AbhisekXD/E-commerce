@@ -28,6 +28,8 @@ export class ApiError extends Error {
     readonly fieldErrors: FieldError[] = [],
     readonly details: Record<string, unknown> = {},
     readonly traceId?: string,
+    /** Seconds the server asks to wait before the same call is sent again. */
+    readonly retryAfter?: number,
   ) {
     super(message);
     this.name = "ApiError";
@@ -42,12 +44,12 @@ const codeByStatus: Partial<Record<number, ErrorCode>> = {
   401: "UNAUTHORIZED", 403: "FORBIDDEN", 404: "RESOURCE_NOT_FOUND", 429: "RATE_LIMITED", 503: "SERVICE_UNAVAILABLE",
 };
 
-export function toApiError(status: number, payload: unknown): ApiError {
+export function toApiError(status: number, payload: unknown, retryAfter?: number): ApiError {
   const parsed = errorBody.safeParse(payload);
   const known = parsed.success && typeof payload === "object" && payload !== null && "code" in payload;
-  if (!known) return new ApiError(status, codeByStatus[status] ?? "INTERNAL_ERROR", "Something went wrong");
+  if (!known) return new ApiError(status, codeByStatus[status] ?? "INTERNAL_ERROR", "Something went wrong", [], {}, undefined, retryAfter);
   const b = parsed.data;
-  return new ApiError(status, b.code, b.message, b.fieldErrors ?? [], b.details ?? {}, b.traceId ?? undefined);
+  return new ApiError(status, b.code, b.message, b.fieldErrors ?? [], b.details ?? {}, b.traceId ?? undefined, retryAfter);
 }
 
 /** What to tell a person. The API's own sentence is used only where it is written for them. */

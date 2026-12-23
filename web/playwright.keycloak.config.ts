@@ -3,7 +3,7 @@ import { defineConfig } from "@playwright/test";
 import { testEnv } from "./tests/e2e/env";
 
 /** A real login against the local Keycloak. Its client secret is the realm file's local-only default, or SHOP_WEB_CLIENT_SECRET. */
-const realm = JSON.parse(readFileSync(new URL("../docker/keycloak/shop-realm.json", import.meta.url), "utf8")) as { clients: { clientId: string; secret?: string }[] };
+const realm = JSON.parse(readFileSync(new URL("../keycloak/shop-realm.json", import.meta.url), "utf8")) as { clients: { clientId: string; secret?: string }[] };
 const localDefault = /:([^}]*)\}$/.exec(realm.clients.find((c) => c.clientId === "shop-web")?.secret ?? "")?.[1];
 
 export default defineConfig({

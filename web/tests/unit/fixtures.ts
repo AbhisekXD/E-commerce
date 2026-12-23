@@ -22,7 +22,7 @@ export const line: CartLine = {
 export const cart: Cart = { version: 3, lines: [line], subtotal: 499.1, itemCount: 1 };
 export const emptyCart: Cart = { version: 0, lines: [], subtotal: 0, itemCount: 0 };
 export const order: Order = {
-  id: 77, status: "PENDING_PAYMENT", total: 998, currency: "INR", createdAt: "2026-12-23T10:00:00Z",
+  id: 77, status: "PENDING_PAYMENT", paymentMethod: null, total: 998, currency: "INR", createdAt: "2026-12-23T10:00:00Z",
   lines: [{ variantId: 5001, productName: "Classic T-shirt", variantLabel: "L / Red", unitPrice: 499, quantity: 2 }],
   shippingAddress: { fullName: "Asha Rao", phone: "9876543210", line1: "12 MG Road", line2: null, city: "Pune", state: "Maharashtra", pincode: "411001" },
 };

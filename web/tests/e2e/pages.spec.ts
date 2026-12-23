@@ -18,10 +18,11 @@ const pages: { name: string; path: string; as?: Person; ready: string; before?: 
   { name: "wishlist", path: "/wishlist", as: "buyer", ready: "Wishlist", before: fillCart },
   { name: "orders", path: "/account/orders", as: "buyer", ready: "Orders", before: placeOrder },
   { name: "order", path: "/account/orders/latest", as: "buyer", ready: "Order", before: placeOrder },
+  { name: "order-cash", path: "/account/orders/latest", as: "buyer", ready: "Order", before: placeCashOrder },
   { name: "notifications", path: "/account/notifications", as: "buyer", ready: "Notifications", before: placeOrder },
   { name: "seller", path: "/seller", as: "owner", ready: "Overview" },
   { name: "seller-orders", path: "/seller/orders", as: "owner", ready: "Orders", before: placeOrder },
-  { name: "seller-order", path: "/seller/orders/latest", as: "owner", ready: "Order", before: placeOrder },
+  { name: "seller-order", path: "/seller/orders/latest", as: "owner", ready: "Order", before: placeCashOrder },
   { name: "seller-stock", path: "/seller/inventory", as: "owner", ready: "Stock" },
   { name: "seller-products", path: "/seller/products", as: "owner", ready: "Products" },
   { name: "seller-new", path: "/seller/products/new", as: "owner", ready: "New product" },
@@ -43,6 +44,10 @@ async function placeOrder(page: Page) {
   await fillCart(page);
   const res = await call(page, "POST", "orders/checkout", { shippingAddress: { fullName: "Asha Rao", phone: "9876543210", line1: "Flat 4, Sai Krupa, 12 MG Road", line2: "Near the post office", city: "Pune", state: "Maharashtra", pincode: "411001" } });
   latest = ((await res.json()) as { data: { id: number } }).data.id;
+}
+async function placeCashOrder(page: Page) {
+  await placeOrder(page);
+  expect((await call(page, "POST", `payments/${latest}/start`, { method: "COD" })).ok()).toBe(true);
 }
 
 for (const p of pages) {

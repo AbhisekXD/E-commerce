@@ -1,12 +1,12 @@
 "use client";
 import { useMutation } from "@tanstack/react-query";
-import { ImagePlus } from "lucide-react";
+import { ImagePlus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { http } from "@/shared/api/http";
-import type { AdminProduct, AdminVariant, Category } from "@/shared/api/types";
+import type { AdminProduct, AdminVariant, Category, ImageRef } from "@/shared/api/types";
 import { number } from "@/shared/lib/format";
-import { Button, buttonClass, Plate, SelectField, TextArea, TextField, toast } from "@/shared/ui";
+import { Button, buttonClass, ConfirmDialog, Plate, SelectField, TextArea, TextField, toast } from "@/shared/ui";
 import { AttributeRows } from "./AttributeRows";
 import { mrpField, priceField, toAttributes } from "./productForm";
 import { fileProblem, IMAGE_TYPES, uploadImage } from "./upload";
@@ -25,8 +25,8 @@ export function ProductEditor({ product, categories }: { product: AdminProduct; 
 function Details({ product: p, categories }: { product: AdminProduct; categories: Category[] }) {
   const router = useRouter();
   const [form, setForm] = useState({
-    name: p.name, categoryId: String(p.categoryId ?? ""), active: p.active, description: p.content?.description ?? "",
-    attributes: Object.entries(p.content?.attributes ?? {}).map(([key, value]) => ({ key, value })),
+    name: p.name, categoryId: String(p.categoryId ?? ""), active: p.active, description: p.description ?? "",
+    attributes: Object.entries(p.attributes ?? {}).map(([key, value]) => ({ key, value })),
   });
   const [nameError, setNameError] = useState<string>();
   const save = useMutation({
@@ -49,7 +49,7 @@ function Details({ product: p, categories }: { product: AdminProduct; categories
         <option value="" disabled>Choose a category</option>
         {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </SelectField>
-      <TextArea id="description" label="Description" optional value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+      <TextArea id="description" label="Description" optional maxLength={10_000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
       <AttributeRows rows={form.attributes} onChange={(attributes) => setForm({ ...form, attributes })} />
       <label className="flex min-h-11 items-center gap-3 font-medium"><input type="checkbox" className="size-5" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />Show in the shop</label>
       <Button type="submit" busy={save.isPending}>Save changes</Button>
@@ -63,9 +63,15 @@ function Photos({ product: p }: { product: AdminProduct }) {
     mutationFn: ({ file, valueId }: { file: File; valueId: number | null }) => uploadImage(p.id, file, valueId),
     onSuccess: () => { toast.ok("Photo added"); router.refresh(); },
   });
-  const colours = p.options.flatMap((o) => o.values.filter((v) => v.swatch));
-  const groups = [{ id: null as number | null, label: "All variants", urls: p.content?.images ?? [] },
-    ...colours.map((v) => ({ id: v.id, label: v.value, urls: p.content?.imagesByOptionValue?.[String(v.id)] ?? [] }))];
+  const [removing, setRemoving] = useState<{ image: ImageRef; name: string } | null>(null);
+  const remove = useMutation({
+    mutationFn: (id: number) => http(`/api/admin/media/${id}`, { method: "DELETE" }),
+    onSuccess: () => { toast.ok("Photo removed"); router.refresh(); },
+    onSettled: () => setRemoving(null),
+  });
+  const of = (id: number | null) => p.images.filter((i) => i.optionValueId === id);
+  const pictured = p.options.flatMap((o) => o.values.filter((v) => v.swatch ?? of(v.id).length > 0));
+  const groups = [{ id: null as number | null, label: "All variants" }, ...pictured.map((v) => ({ id: v.id, label: v.value }))];
   return (
     <section aria-labelledby="photos">
       <h2 id="photos" className="text-xl">Photos</h2>
@@ -77,7 +83,15 @@ function Photos({ product: p }: { product: AdminProduct }) {
             <div key={g.id ?? "all"}>
               <h3 className="mb-2 text-base [font-stretch:100%]">{g.label}</h3>
               <div className="flex flex-wrap items-center gap-3">
-                {g.urls.map((u, i) => <Plate key={u} src={u} alt={`${p.name}, ${g.label}, photo ${i + 1}`} sizes="96px" className="size-24" />)}
+                {of(g.id).map((image, i) => {
+                  const name = `${g.label}, photo ${i + 1}`;
+                  return (
+                    <div key={image.id} className="w-24">
+                      <Plate src={image.url} alt={`${p.name}, ${name}`} sizes="96px" className="size-24" />
+                      <Button tone="quiet" className="w-full px-1 text-sm" aria-label={`Remove ${name}`} onClick={() => setRemoving({ image, name })}><Trash2 aria-hidden className="size-4" />Remove</Button>
+                    </div>
+                  );
+                })}
                 <label className={buttonClass("secondary", "has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink")} aria-disabled={busy}>
                   <ImagePlus aria-hidden className="size-5" />{busy ? "Uploading" : "Add photo"}<span className="sr-only"> for {g.label}</span>
                   <input type="file" accept={IMAGE_TYPES.join()} className="sr-only" disabled={upload.isPending} onChange={(e) => {
@@ -93,6 +107,8 @@ function Photos({ product: p }: { product: AdminProduct }) {
           );
         })}
       </div>
+      <ConfirmDialog open={!!removing} onOpenChange={() => setRemoving(null)} title="Remove this photo?" description={`${removing?.name ?? ""} disappears from the shop. This cannot be undone.`}
+        confirm="Remove photo" cancel="Keep photo" busy={remove.isPending} onConfirm={() => { if (removing) remove.mutate(removing.image.id); }} />
     </section>
   );
 }
@@ -122,12 +138,13 @@ function VariantRow({ variant: v, label }: { variant: AdminVariant; label: strin
     const mrp = mrpField.safeParse(form.mrp);
     const low = price.success && mrp.success && mrp.data !== null && mrp.data < price.data;
     setErrors({ price: price.error?.issues[0]?.message, mrp: low ? "MRP cannot be lower than the price" : mrp.error?.issues[0]?.message });
-    if (price.success && mrp.success && !low) save.mutate({ price: price.data, mrp: mrp.data });
+    // The API reads a missing MRP as "no change". An MRP equal to the price is how it is taken away: the shop then shows no discount.
+    if (price.success && mrp.success && !low) save.mutate({ price: price.data, mrp: mrp.data ?? (v.mrp === null ? null : price.data) });
   };
   return (
     <li className="py-4">
       <form noValidate onSubmit={(e) => { e.preventDefault(); if (!save.isPending) submit(); }} className="grid grid-cols-2 items-start gap-3 md:grid-cols-[minmax(10rem,1fr)_7rem_7rem_7.5rem_auto] md:gap-4">
-        <div className="col-span-2 md:col-span-1 md:pt-5"><h3 className="text-base [font-stretch:100%]">{label}</h3><p className="text-sm text-muted [overflow-wrap:anywhere]">{v.sku}, {number(v.available)} in stock</p></div>
+        <div className="col-span-2 md:col-span-1 md:pt-5"><h3 className="text-base [font-stretch:100%]">{label}</h3><p className="text-sm text-muted [overflow-wrap:anywhere]">{v.sku}, {number(v.stock)} in stock</p></div>
         <TextField id={`price-${v.id}`} label="Price" inputMode="decimal" value={form.price} error={errors.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
         <TextField id={`mrp-${v.id}`} label="MRP" inputMode="decimal" value={form.mrp} error={errors.mrp} onChange={(e) => setForm({ ...form, mrp: e.target.value })} />
         <label className="flex min-h-11 items-center gap-3 md:mt-7"><input type="checkbox" className="size-5" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />On sale</label>

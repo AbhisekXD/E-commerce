@@ -5,6 +5,9 @@ export interface RequestOptions extends Omit<RequestInit, "body"> {
   timeoutMs?: number;
 }
 
+/** Only the number form of Retry-After; the API sends no dates. */
+const waitSeconds = (raw: string | null) => (raw && /^\d{1,5}$/.test(raw) ? Number(raw) : undefined);
+
 /** Sends JSON, unwraps `data`, and turns every failure into an ApiError. Shared by browser and server clients. */
 export async function request<T>(url: string, { body, timeoutMs = 10_000, headers, ...init }: RequestOptions = {}): Promise<T> {
   let res: Response;
@@ -27,7 +30,7 @@ export async function request<T>(url: string, { body, timeoutMs = 10_000, header
     }
     throw new ApiError(0, "NETWORK_ERROR", "The server could not be reached");
   }
-  if (!res.ok) throw toApiError(res.status, payload);
+  if (!res.ok) throw toApiError(res.status, payload, waitSeconds(res.headers.get("retry-after")));
   if (typeof payload === "object" && payload !== null && "data" in payload) return payload.data as T;
   return payload as T;
 }

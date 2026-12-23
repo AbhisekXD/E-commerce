@@ -31,17 +31,18 @@ export interface Cart { version: number; lines: CartLine[]; subtotal: number; it
 
 export interface WishlistItem {
   variantId: number; productId: number; productSlug: string; productName: string; label: string; imageUrl: string | null;
-  price: number; mrp: number | null; stock: StockStatus; addedAt: string;
+  price: number; mrp: number | null; stock: StockStatus; sellable: boolean; addedAt: string;
 }
 
 export interface Address { fullName: string; phone: string; line1: string; line2: string | null; city: string; state: string; pincode: string }
 export type OrderStatus = "PENDING_PAYMENT" | "PAID" | "SHIPPED" | "DELIVERED" | "CANCELLED" | "EXPIRED" | "REFUNDED";
 export interface OrderLine { variantId: number; productName: string; variantLabel: string; unitPrice: number; quantity: number }
+export type PaymentMethod = "COD" | "RAZORPAY";
 export interface Order {
-  id: number; status: OrderStatus; total: number; currency: string; lines: OrderLine[];
+  /** paymentMethod is null until a payment is confirmed. */
+  id: number; status: OrderStatus; paymentMethod: PaymentMethod | null; total: number; currency: string; lines: OrderLine[];
   shippingAddress: Address | null; createdAt: string;
 }
-export type PaymentMethod = "COD" | "RAZORPAY";
 export interface PaymentStart {
   paymentId: number; method: PaymentMethod; gatewayRef: string | null; clientSecret: string | null;
   publicKey: string | null; amountMinor: number; currency: string;
@@ -49,18 +50,19 @@ export interface PaymentStart {
 export interface Notification { id: number; title: string; link: string | null; read: boolean; createdAt: string }
 
 export interface AdminProductRow {
-  id: number; slug: string; name: string; categoryId: number | null; active: boolean; minPrice: number | null;
-  maxPrice: number | null; imageUrl: string | null; variantCount: number; available: number;
+  id: number; slug: string; name: string; categoryId: number | null; active: boolean; version: number; minPrice: number | null;
+  maxPrice: number | null; imageUrl: string | null; variantCount: number; totalStock: number;
 }
 export interface AdminVariant {
-  id: number; sku: string; optionValueIds: number[]; price: number; mrp: number | null; active: boolean; version: number; available: number;
+  id: number; sku: string; label: string; optionValueIds: number[]; price: number; mrp: number | null; active: boolean; stock: number; version: number;
 }
+export interface ImageRef { id: number; optionValueId: number | null; url: string }
 export interface AdminProduct {
   id: number; slug: string; name: string; categoryId: number | null; active: boolean; version: number;
-  options: ProductOption[]; variants: AdminVariant[]; content: ProductContent | null;
+  options: ProductOption[]; variants: AdminVariant[]; description: string | null; attributes: Record<string, string> | null; images: ImageRef[];
 }
 export interface InventoryRow {
-  variantId: number; productName: string; label: string; sku: string; available: number; reserved: number; status: StockStatus;
+  variantId: number; productId: number; productName: string; label: string; sku: string; available: number; reserved: number; status: StockStatus;
 }
 export interface UploadTicket { url: string; headers: Record<string, string> | null; key: string }
 export interface AdminOrder extends Order { customerEmail: string }

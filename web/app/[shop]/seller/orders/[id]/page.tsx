@@ -5,7 +5,7 @@ import type { AdminOrder } from "@/shared/api/types";
 import { dateTime, money } from "@/shared/lib/format";
 import { orNotFound, sessionApi } from "@/shared/server/api";
 import { requireSeller } from "@/shared/server/session";
-import { OrderTag } from "@/shared/ui";
+import { cashDue, OrderTag } from "@/shared/ui";
 
 export const metadata = { title: "Order" };
 
@@ -19,10 +19,10 @@ export default async function SellerOrder({ params }: { params: Promise<{ shop: 
     <>
       <p><Link href="/seller/orders" className="quiet-link inline-flex min-h-6 items-center text-muted">All orders</Link></p>
       <header className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="text-2xl">Order {o.id}</h1><OrderTag status={o.status} />
+        <h1 className="text-2xl">Order {o.id}</h1><OrderTag order={o} />
         <p className="w-full text-muted [overflow-wrap:anywhere]">{o.customerEmail}, {dateTime(o.createdAt)}</p>
       </header>
-      <div className="mt-6"><OrderActions orderId={o.id} status={o.status} /></div>
+      <div className="mt-6"><OrderActions orderId={o.id} status={o.status} paymentMethod={o.paymentMethod} /></div>
       <div className="mt-10 grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <section aria-labelledby="items">
           <h2 id="items" className="text-xl">Items to pack</h2>
@@ -33,7 +33,7 @@ export default async function SellerOrder({ params }: { params: Promise<{ shop: 
               </li>
             ))}
           </ul>
-          <p className="num mt-4 flex justify-between text-lg font-semibold"><span>Total</span><span>{money(o.total)}</span></p>
+          <p className="num mt-4 flex justify-between text-lg font-semibold"><span>{cashDue(o) ? "Collect on delivery" : "Total"}</span><span>{money(o.total)}</span></p>
         </section>
         {a && (
           <section aria-labelledby="ship-to">

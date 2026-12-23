@@ -35,7 +35,7 @@ const catalogue = [
 function makeShop(id, slug, name, settings, items) {
   const s = { id, slug, name, settings, categories: [], products: [], carts: {}, wishes: {}, orders: [], notes: {}, keys: {} };
   s.categories = [[1, "T-shirts"], [2, "Kurtas"], [3, "Bags and stoles"], [4, "For the home"]].map(([i, n]) => ({ id: i, name: n }));
-  let pid = 100, vid = 5000, oid = 10;
+  let pid = 100, vid = 5000, oid = 10, iid = 700;
   s.products = items.map(([pname, kind, categoryId, price, mrp, cols, sizes, description], n) => {
     const options = [];
     const colour = { id: oid++, name: "Colour", values: cols.map((c) => ({ id: oid++, value: c, swatch: colours[c] })) };
@@ -50,8 +50,8 @@ function makeShop(id, slug, name, settings, items) {
     const img = (c, turn) => `${ORIGIN}/media/${kind}-${colours[c].slice(1)}-${turn}.webp`;
     return {
       id: ++pid, slug: pname.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name: pname, categoryId, active: true, version: 0, options, variants,
-      content: { description, attributes: { Fabric: "Cotton", "Made in": "India", Care: "Machine wash cold" }, images: [],
-        imagesByOptionValue: Object.fromEntries(colour.values.map((c) => [c.id, [img(c.value, 0), img(c.value, 12)]])) },
+      content: { description, attributes: { Fabric: "Cotton", "Made in": "India", Care: "Machine wash cold" }, },
+      images: colour.values.flatMap((c) => [0, 12].map((turn) => ({ id: ++iid, optionValueId: c.id, url: img(c.value, turn) }))),
     };
   });
   return s;
@@ -68,7 +68,9 @@ const tenants = [
 
 const status = (n) => (n <= 0 ? "OUT_OF_STOCK" : n <= LOW ? "LOW_STOCK" : "IN_STOCK");
 const label = (p, v) => p.options.map((o) => o.values.find((x) => v.optionValueIds.includes(x.id))?.value).join(" / ");
-const imageOf = (p, v) => { for (const id of v?.optionValueIds ?? []) { const i = p.content.imagesByOptionValue[id]?.[0]; if (i) return i; } return p.content.images[0] ?? null; };
+const imageOf = (p, v) => { for (const id of v?.optionValueIds ?? []) { const i = p.images.find((x) => x.optionValueId === id); if (i) return i.url; } return p.images.find((x) => x.optionValueId === null)?.url ?? null; };
+const contentOf = (p) => ({ ...p.content, images: p.images.filter((i) => i.optionValueId === null).map((i) => i.url),
+  imagesByOptionValue: Object.fromEntries([...new Set(p.images.map((i) => i.optionValueId).filter(Boolean))].map((id) => [id, p.images.filter((i) => i.optionValueId === id).map((i) => i.url)])) });
 const card = (p) => {
   const prices = p.variants.map((v) => v.price);
   return { id: p.id, slug: p.slug, name: p.name, categoryId: p.categoryId, minPrice: Math.min(...prices), maxPrice: Math.max(...prices), mrp: p.variants[0].mrp, imageUrl: imageOf(p, p.variants[0]), stock: status(Math.max(...p.variants.map((v) => v.available))) };
@@ -92,7 +94,7 @@ function cartView(s, sub) {
 }
 const wishView = (s, sub) => [...(s.wishes[sub] ??= new Map())].map(([id, addedAt]) => {
   const { p, v } = find(s, id);
-  return { variantId: id, productId: p.id, productSlug: p.slug, productName: p.name, label: label(p, v), imageUrl: imageOf(p, v), price: v.price, mrp: v.mrp, stock: status(v.available), addedAt };
+  return { variantId: id, productId: p.id, productSlug: p.slug, productName: p.name, label: label(p, v), imageUrl: imageOf(p, v), price: v.price, mrp: v.mrp, stock: status(v.available), sellable: p.active && v.active, addedAt };
 });
 const orderView = ({ sub: _s, customerEmail: _e, ...o }) => o;
 
@@ -109,8 +111,10 @@ function setOrder(s, o, to) {
   push(`${s.id}:notifications:${o.sub}`, { type: "notification", id: n.id, data: { title: n.title, link: n.link }, version: version++ });
 }
 
-const adminRow = (p) => { const c = card(p); return { id: p.id, slug: p.slug, name: p.name, categoryId: p.categoryId, active: p.active, minPrice: c.minPrice, maxPrice: c.maxPrice, imageUrl: c.imageUrl, variantCount: p.variants.length, available: p.variants.reduce((t, v) => t + v.available, 0) }; };
-const publicProduct = (p) => ({ id: p.id, slug: p.slug, name: p.name, categoryId: p.categoryId, options: p.options, content: p.content, defaultVariantId: (p.variants.find((v) => v.available > 0) ?? p.variants[0]).id,
+const adminRow = (p) => { const c = card(p); return { id: p.id, slug: p.slug, name: p.name, categoryId: p.categoryId, active: p.active, version: p.version, minPrice: c.minPrice, maxPrice: c.maxPrice, imageUrl: c.imageUrl, variantCount: p.variants.length, totalStock: p.variants.reduce((t, v) => t + v.available, 0) }; };
+const adminVariant = (p, v) => ({ id: v.id, sku: v.sku, label: label(p, v), optionValueIds: v.optionValueIds, price: v.price, mrp: v.mrp, active: v.active, stock: v.available, version: v.version });
+const adminProduct = (p) => ({ id: p.id, slug: p.slug, name: p.name, categoryId: p.categoryId, active: p.active, version: p.version, options: p.options, variants: p.variants.map((v) => adminVariant(p, v)), ...p.content, images: p.images });
+const publicProduct = (p) => ({ id: p.id, slug: p.slug, name: p.name, categoryId: p.categoryId, options: p.options, content: contentOf(p), defaultVariantId: (p.variants.find((v) => v.available > 0) ?? p.variants[0]).id,
   variants: p.variants.filter((v) => v.active).map((v) => ({ id: v.id, sku: v.sku, optionValueIds: v.optionValueIds, price: v.price, mrp: v.mrp, stock: status(v.available) })) });
 
 const routes = [];
@@ -154,7 +158,7 @@ on("POST", "/api/orders/checkout", "CUSTOMER", ({ s, u, body, req }) => {
   const cart = cartView(s, u.sub); if (!cart.lines.length) throw new Fail(422, "BUSINESS_RULE_VIOLATION", "The cart is empty");
   for (const l of cart.lines) { const { v } = find(s, l.variantId); if (v.available < l.quantity) throw new Fail(422, "INSUFFICIENT_STOCK", `Only ${v.available} left`); }
   for (const l of cart.lines) { const { p, v } = find(s, l.variantId); v.available -= l.quantity; v.reserved += l.quantity; stockPush(s, p, v); }
-  const o = { id: ++nextId, status: "PENDING_PAYMENT", total: cart.subtotal, currency: "INR", createdAt: new Date().toISOString(), shippingAddress: body.shippingAddress, sub: u.sub, customerEmail: u.email,
+  const o = { id: ++nextId, status: "PENDING_PAYMENT", paymentMethod: null, total: cart.subtotal, currency: "INR", createdAt: new Date().toISOString(), shippingAddress: body.shippingAddress, sub: u.sub, customerEmail: u.email,
     lines: cart.lines.map((l) => ({ variantId: l.variantId, productName: l.productName, variantLabel: l.label, unitPrice: l.unitPrice, quantity: l.quantity })) };
   s.orders.unshift(o); s.keys[u.sub + key] = o; s.carts[u.sub].items.clear(); s.carts[u.sub].version++;
   return { created: orderView(o) };
@@ -163,9 +167,12 @@ on("GET", "/api/orders", "CUSTOMER", ({ s, u, q }) => { let l = s.orders.filter(
 const mine = (s, u, id) => s.orders.find((o) => o.id === Number(id) && o.sub === u.sub) ?? missing();
 on("GET", "/api/orders/:id", "CUSTOMER", ({ s, u, a }) => orderView(mine(s, u, a[0])));
 on("POST", "/api/orders/:id/cancel", "CUSTOMER", ({ s, u, a }) => { const o = mine(s, u, a[0]); if (o.status !== "PENDING_PAYMENT") throw new Fail(422, "BUSINESS_RULE_VIOLATION", "A paid order cannot be cancelled here"); setOrder(s, o, "CANCELLED"); return orderView(o); });
+on("GET", "/api/payments/methods", "CUSTOMER", () => ["COD", "RAZORPAY"]);
 on("POST", "/api/payments/:id/start", "CUSTOMER", ({ s, u, a, body }) => {
   const o = mine(s, u, a[0]);
-  if (body.method === "RAZORPAY") throw new Fail(422, "PAYMENT_FAILED", "Online payment is not set up for this test shop");
+  if (o.status !== "PENDING_PAYMENT") throw new Fail(422, "BUSINESS_RULE_VIOLATION", "This order is not waiting for a payment");
+  if (body.method === "RAZORPAY") throw new Fail(502, "PAYMENT_FAILED", "The payment provider did not accept the payment");
+  o.paymentMethod = "COD"; setOrder(s, o, "PAID");
   return { paymentId: ++nextId, method: body.method, gatewayRef: `COD-${o.id}`, clientSecret: null, publicKey: null, amountMinor: Math.round(o.total * 100), currency: "INR" };
 });
 on("GET", "/api/notifications", "CUSTOMER", ({ s, u, q }) => page(s.notes[u.sub] ?? [], q));
@@ -173,33 +180,34 @@ on("POST", "/api/notifications/:id/read", "CUSTOMER", ({ s, u, a }) => { const n
 
 const product = (s, id) => s.products.find((p) => p.id === Number(id)) ?? missing();
 on("GET", "/api/admin/products", "SHOP_ADMIN", ({ s, q }) => page(s.products.filter((p) => p.name.toLowerCase().includes((q.get("q") ?? "").toLowerCase())).map(adminRow), q));
-on("GET", "/api/admin/products/:id", "SHOP_ADMIN", ({ s, a }) => product(s, a[0]));
+on("GET", "/api/admin/products/:id", "SHOP_ADMIN", ({ s, a }) => adminProduct(product(s, a[0])));
 on("POST", "/api/admin/products", "SHOP_ADMIN", ({ s, body }) => {
   if (s.products.some((p) => p.slug === body.slug)) throw new Fail(409, "DUPLICATE_RESOURCE", "Slug already exists");
   const options = body.options.map((o) => ({ id: ++nextId, name: o.name, values: o.values.map((v) => ({ id: ++nextId, value: v.value, swatch: v.swatch ?? null })) }));
-  const p = { id: ++nextId, slug: body.slug, name: body.name, categoryId: body.categoryId, active: true, version: 0, options, content: { description: body.description, attributes: body.attributes, images: [], imagesByOptionValue: {} },
+  const p = { id: ++nextId, slug: body.slug, name: body.name, categoryId: body.categoryId, active: true, version: 0, options, content: { description: body.description, attributes: body.attributes }, images: [],
     variants: body.variants.map((v) => ({ id: ++nextId, sku: v.sku, price: v.price, mrp: v.mrp, active: true, version: 0, available: v.initialStock, reserved: 0, optionValueIds: options.map((o) => o.values.find((x) => x.value === v.values[o.name]).id) })) };
-  s.products.unshift(p); return { created: p };
+  s.products.unshift(p); return { created: adminProduct(p) };
 });
-const versioned = (row, body, fields) => { if (row.version !== body.version) throw new Fail(409, "CONCURRENT_MODIFICATION", "Changed elsewhere"); for (const f of fields) if (f in body) row[f] = body[f]; row.version++; };
-on("PATCH", "/api/admin/products/:id", "SHOP_ADMIN", ({ s, a, body }) => { const p = product(s, a[0]); versioned(p, body, ["name", "categoryId", "active"]); Object.assign(p.content, { description: body.description, attributes: body.attributes }); return p; });
-on("PATCH", "/api/admin/variants/:id", "SHOP_ADMIN", ({ s, a, body }) => { const { v } = find(s, a[0]); versioned(v, body, ["price", "mrp", "active"]); return v; });
+const versioned = (row, body, fields) => { if (row.version !== body.version) throw new Fail(409, "CONCURRENT_MODIFICATION", "Changed elsewhere"); for (const f of fields) if ((body[f] ?? null) !== null) row[f] = body[f]; row.version++; };
+on("PATCH", "/api/admin/products/:id", "SHOP_ADMIN", ({ s, a, body }) => { const p = product(s, a[0]); versioned(p, body, ["name", "categoryId", "active"]); Object.assign(p.content, { description: body.description, attributes: body.attributes }); return adminProduct(p); });
+on("PATCH", "/api/admin/variants/:id", "SHOP_ADMIN", ({ s, a, body }) => { const { p, v } = find(s, a[0]); versioned(v, body, ["price", "mrp", "active"]); return adminVariant(p, v); });
 on("POST", "/api/admin/categories", "SHOP_ADMIN", ({ s, body }) => { if (s.categories.some((c) => c.name === body.name)) throw new Fail(409, "DUPLICATE_RESOURCE", "This category already exists"); const c = { id: ++nextId, name: body.name }; s.categories.push(c); return { created: c }; });
 on("PATCH", "/api/admin/categories/:id", "SHOP_ADMIN", ({ s, a, body }) => { const c = s.categories.find((x) => x.id === Number(a[0])) ?? missing(); c.name = body.name; return c; });
 on("DELETE", "/api/admin/categories/:id", "SHOP_ADMIN", ({ s, a }) => { if (s.products.some((p) => p.categoryId === Number(a[0]))) throw new Fail(422, "BUSINESS_RULE_VIOLATION", "This category still has products"); s.categories = s.categories.filter((c) => c.id !== Number(a[0])); });
-const stockRow = (p, v) => ({ variantId: v.id, productName: p.name, label: label(p, v), sku: v.sku, available: v.available, reserved: v.reserved, status: status(v.available) });
+const stockRow = (p, v) => ({ variantId: v.id, productId: p.id, productName: p.name, label: label(p, v), sku: v.sku, available: v.available, reserved: v.reserved, status: status(v.available) });
 on("GET", "/api/admin/inventory", "STAFF", ({ s, q }) => page(s.products.flatMap((p) => p.variants.map((v) => stockRow(p, v))).filter((r) => q.get("lowStock") !== "true" || r.status !== "IN_STOCK"), q));
 on("POST", "/api/admin/inventory/:id/adjust", "STAFF", ({ s, a, body }) => { const { p, v } = find(s, a[0]); if (v.available + body.delta < 0) throw new Fail(422, "BUSINESS_RULE_VIOLATION", "Not enough stock"); v.available += body.delta; stockPush(s, p, v); return stockRow(p, v); });
 on("POST", "/api/admin/media/upload-url", "SHOP_ADMIN", ({ s, body }) => { const key = `tenants/${s.id}/products/${body.productId}/${randomUUID()}`; return { url: `${ORIGIN}/upload/${key}`, headers: { "Content-Type": body.contentType }, key }; });
 on("POST", "/api/admin/media/confirm", "SHOP_ADMIN", ({ s, body }) => {
-  const c = product(s, body.productId).content, url = `${ORIGIN}/upload/${body.key}`; if (!uploads.has(body.key)) missing();
-  if (body.optionValueId) (c.imagesByOptionValue[body.optionValueId] ??= []).push(url); else c.images.push(url); return { created: { id: ++nextId, url } };
+  const p = product(s, body.productId), url = `${ORIGIN}/upload/${body.key}`; if (!uploads.has(body.key)) missing();
+  const image = { id: ++nextId, optionValueId: body.optionValueId ?? null, url }; p.images.push(image); return { created: { id: image.id, url } };
 });
+on("DELETE", "/api/admin/media/:id", "SHOP_ADMIN", ({ s, a }) => { const p = s.products.find((x) => x.images.some((i) => i.id === Number(a[0]))) ?? missing(); p.images = p.images.filter((i) => i.id !== Number(a[0])); });
 on("GET", "/api/admin/orders", "STAFF", ({ s, q }) => page(s.orders.filter((o) => !q.get("status") || o.status === q.get("status")).map(({ sub: _s, ...o }) => o), q));
 on("GET", "/api/admin/orders/:id", "STAFF", ({ s, a }) => { const { sub: _s, ...o } = s.orders.find((x) => x.id === Number(a[0])) ?? missing(); return o; });
 on("PATCH", "/api/admin/orders/:id/status", "STAFF", ({ s, a, body }) => { const o = s.orders.find((x) => x.id === Number(a[0])) ?? missing(); setOrder(s, o, body.status); return o; });
 on("GET", "/api/admin/summary", "SHOP_ADMIN", ({ s }) => {
-  const days = Array.from({ length: 30 }, (_, i) => { const d = new Date(Date.now() - (29 - i) * 864e5); const orders = (i * 7) % 11; return { date: d.toISOString().slice(0, 10), orders, revenue: orders * 640 + (i % 4) * 130 }; });
+  const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(Date.now() - (13 - i) * 864e5); const orders = (i * 7) % 11; return { date: d.toISOString().slice(0, 10), orders, revenue: orders * 640 + (i % 4) * 130 }; });
   return { ordersToday: days.at(-1).orders, revenueToday: days.at(-1).revenue, pendingOrders: s.orders.filter((o) => o.status === "PENDING_PAYMENT").length, lowStockVariants: s.products.flatMap((p) => p.variants).filter((v) => v.available <= LOW).length, revenueByDay: days };
 });
 on("GET", "/api/platform/summary", "PLATFORM_ADMIN", () => ({ shops: tenants.length, activeShops: tenants.filter((t) => t.status === "ACTIVE").length, ordersToday: 41, revenueToday: 38250.5 }));

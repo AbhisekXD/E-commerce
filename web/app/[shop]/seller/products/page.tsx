@@ -29,8 +29,8 @@ export default async function Products({ params, searchParams }: Props) {
                 <Plate src={p.imageUrl} alt="" sizes="64px" className="size-16 max-md:row-span-2" />
                 <div className="min-w-0"><Link href={`/seller/products/${p.id}`} className="font-semibold after:absolute after:inset-0 hover:underline">{p.name}</Link><p className="text-sm text-muted">{plural(p.variantCount, "variant")}</p></div>
                 <p className="num max-md:hidden">{p.minPrice !== null && p.maxPrice !== null && (p.minPrice === p.maxPrice ? money(p.minPrice) : `${money(p.minPrice)} to ${money(p.maxPrice)}`)}</p>
-                <p className="num max-md:hidden">{number(p.available)} in stock</p>
-                <div className="flex items-center gap-3 md:justify-self-end"><Tag tone={p.active ? "ok" : "neutral"}>{p.active ? "Shown" : "Hidden"}</Tag><span className="num text-sm md:hidden">{number(p.available)} in stock</span></div>
+                <p className="num max-md:hidden">{number(p.totalStock)} in stock</p>
+                <div className="flex items-center gap-3 md:justify-self-end"><Tag tone={p.active ? "ok" : "neutral"}>{p.active ? "Shown" : "Hidden"}</Tag><span className="num text-sm md:hidden">{number(p.totalStock)} in stock</span></div>
               </li>
             ))}
           </ul>}

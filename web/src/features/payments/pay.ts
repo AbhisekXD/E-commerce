@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { http } from "@/shared/api/http";
 import type { PaymentMethod, PaymentStart } from "@/shared/api/types";
 
@@ -14,7 +15,15 @@ export async function pay(orderId: number, method: PaymentMethod, shopName: stri
   return strategies[method](start, shopName);
 }
 
-export const methods: { value: PaymentMethod; label: string; hint: string }[] = [
+const texts: { value: PaymentMethod; label: string; hint: string }[] = [
   { value: "COD", label: "Cash on delivery", hint: "Pay the courier when the parcel arrives." },
   { value: "RAZORPAY", label: "Pay online", hint: "UPI, card or net banking, in a Razorpay window." },
 ];
+
+/** What this shop can take right now, in the order the app lists it. A method this version does not know is left out. */
+export function useMethods(enabled = true) {
+  return useQuery({
+    queryKey: ["payment-methods"], queryFn: () => http<string[]>("/api/payments/methods"), enabled, staleTime: 5 * 60_000, meta: { quiet: true },
+    select: (offered) => texts.filter((m) => offered.includes(m.value)),
+  });
+}

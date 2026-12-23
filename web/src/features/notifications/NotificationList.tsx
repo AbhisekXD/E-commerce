@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { errorText } from "@/shared/api/errors";
+import { ApiError, errorText } from "@/shared/api/errors";
 import { cx } from "@/shared/lib/cx";
 import { dateTime } from "@/shared/lib/format";
 import { safeRedirect } from "@/shared/lib/url";
@@ -12,6 +12,8 @@ export function NotificationList() {
   const [page, setPage] = useState(0);
   const list = useNotifications(page);
   const read = useMarkRead();
+  // An API without this feature answers 404. The live messages and the order pages still work.
+  if (list.error instanceof ApiError && list.error.code === "RESOURCE_NOT_FOUND") return <Empty title="Notifications are not available yet">Your order pages always show the latest status.</Empty>;
   if (list.isError) return <Notice tone="danger">{errorText(list.error)}</Notice>;
   if (!list.data) return <Skeletons rows={4} className="h-16" />;
   if (list.data.totalItems === 0) return <Empty title="No notifications">Messages about your orders appear here.</Empty>;

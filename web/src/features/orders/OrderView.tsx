@@ -3,12 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMyStream, type LiveMessage } from "@/features/live";
-import { MethodPicker, pay, type PaymentOutcome } from "@/features/payments";
+import { MethodPicker, pay, useMethodChoice, type PaymentOutcome } from "@/features/payments";
 import { http } from "@/shared/api/http";
-import type { Order, OrderStatus, PaymentMethod } from "@/shared/api/types";
+import type { Order, OrderStatus } from "@/shared/api/types";
 import { cx } from "@/shared/lib/cx";
 import { dateTime, listed, money } from "@/shared/lib/format";
-import { Button, ConfirmDialog, Notice, OrderTag, toast } from "@/shared/ui";
+import { Button, cashDue, ConfirmDialog, Notice, OrderTag, toast } from "@/shared/ui";
 
 const CONFIRM_POLL_MS = 3_000;
 const CONFIRM_FOR_MS = 60_000;
@@ -54,19 +54,20 @@ export function OrderView({ initial, shopName, visit }: { initial: Order; shopNa
     <>
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-2xl">Order {order.id}</h1>
-        <span aria-live="polite"><OrderTag status={order.status} /></span>
+        <span aria-live="polite"><OrderTag order={order} /></span>
         <p className="w-full text-muted">Placed {dateTime(order.createdAt)}</p>
       </header>
 
       <div className="mt-6 max-w-3xl space-y-4">
-        {outcome === "cash" && pending && <Notice tone="ok">Order placed. Keep {money(order.total)} ready for the courier.</Notice>}
+        {cashDue(order) && <Notice tone="ok">{outcome === "cash" && "Order placed. "}Keep {money(order.total)} ready for the courier.</Notice>}
+        {pending && !confirming && <Notice tone="warn">This order is not paid yet. Choose how to pay to confirm it; unpaid orders expire and the items go back on sale.</Notice>}
         {confirming && !slow && <Notice tone="brand">Confirming your payment. This usually takes a few seconds.</Notice>}
         {confirming && slow && <Notice tone="warn">The bank has not confirmed the payment yet. Do not pay again; this page updates when the confirmation arrives.</Notice>}
         {outcome === "submitted" && order.status === "PAID" && <Notice tone="ok">Payment received. Thank you.</Notice>}
         {order.status === "EXPIRED" && <Notice>This order expired because it was not paid in time. The items went back on sale.</Notice>}
       </div>
 
-      <Progress status={order.status} />
+      <Progress order={order} />
 
       <div className="mt-10 grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section aria-labelledby="items">
@@ -92,7 +93,7 @@ export function OrderView({ initial, shopName, visit }: { initial: Order; shopNa
               </address>
             </section>
           )}
-          {pending && outcome !== "cash" && outcome !== "submitted" && <PayPanel order={order} shopName={shopName} onOutcome={setOutcome} />}
+          {pending && !confirming && <PayPanel order={order} shopName={shopName} onOutcome={(o) => { setOutcome(o); void qc.invalidateQueries({ queryKey: ["orders"] }); }} />}
           {pending && !confirming && <Button tone="danger" onClick={() => setAsking(true)}>Cancel order</Button>}
         </div>
       </div>
@@ -103,22 +104,22 @@ export function OrderView({ initial, shopName, visit }: { initial: Order; shopNa
 }
 
 function PayPanel({ order, shopName, onOutcome }: { order: Order; shopName: string; onOutcome: (o: OrderVisit) => void }) {
-  const [method, setMethod] = useState<PaymentMethod>("RAZORPAY");
+  const { method, setMethod } = useMethodChoice();
   const start = useMutation({
-    mutationFn: () => pay(order.id, method, shopName),
+    mutationFn: () => (method ? pay(order.id, method, shopName) : Promise.reject(new Error("No payment method"))),
     onSuccess: (o) => { onOutcome(o); if (o === "dismissed") toast.error("Payment was not completed. The order is still waiting."); },
   });
   return (
     <section aria-labelledby="pay">
       <h2 id="pay" className="mb-4 text-xl">Pay {money(order.total)}</h2>
       <MethodPicker value={method} onChange={setMethod} />
-      <Button className="mt-4 w-full" busy={start.isPending} onClick={() => start.mutate()}>{method === "COD" ? "Choose cash on delivery" : "Pay now"}</Button>
+      <Button className="mt-4 w-full" busy={start.isPending} disabled={!method} onClick={() => start.mutate()}>{method === "COD" ? "Choose cash on delivery" : "Pay now"}</Button>
     </section>
   );
 }
 
-function Progress({ status }: { status: OrderStatus }) {
-  const at = steps.findIndex((s) => s.status === status);
+function Progress({ order }: { order: Order }) {
+  const at = steps.findIndex((s) => s.status === order.status);
   if (at < 0) return null;
   return (
     <ol className="mt-8 grid max-w-3xl grid-cols-4" aria-label="Order progress">
@@ -128,7 +129,7 @@ function Progress({ status }: { status: OrderStatus }) {
           <span aria-hidden className={cx("relative grid size-6 place-items-center rounded-full", i <= at ? "bg-brand text-white" : "border-2 border-field bg-white")}>
             {i <= at && <Check className="size-4" />}
           </span>
-          <span className={cx("mt-2 block text-sm", i <= at ? "font-semibold" : "text-muted")}>{s.label}<span className="sr-only">{i <= at ? ", done" : ", not yet"}</span></span>
+          <span className={cx("mt-2 block text-sm", i <= at ? "font-semibold" : "text-muted")}>{s.status === "PAID" && order.paymentMethod === "COD" ? "Confirmed" : s.label}<span className="sr-only">{i <= at ? ", done" : ", not yet"}</span></span>
         </li>
       ))}
     </ol>

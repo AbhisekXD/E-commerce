@@ -27,6 +27,7 @@ export function CreateShop() {
     const found = {
       ...(form.name.trim().length < 2 && { name: "Enter the shop's name" }),
       ...(!/^[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?$/.test(form.slug) && { slug: "Use small letters, digits and dashes" }),
+      ...(/^(www|api|auth|media|admin|live|static)$/.test(form.slug) && { slug: "This address is reserved for the platform" }),
     };
     setErrors(found);
     if (Object.keys(found).length === 0 && !create.isPending) create.mutate();

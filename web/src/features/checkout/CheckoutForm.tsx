@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm, type FieldPath } from "react-hook-form";
 import { lineBlocked, useCart } from "@/features/cart";
-import { MethodPicker, pay } from "@/features/payments";
+import { MethodPicker, pay, useMethodChoice } from "@/features/payments";
 import { ApiError, errorText } from "@/shared/api/errors";
-import type { PaymentMethod } from "@/shared/api/types";
 import { listed, money } from "@/shared/lib/format";
 import { Button, buttonClass, Empty, Notice, SelectField, Skeletons, TextField, toast } from "@/shared/ui";
 import { addressSchema, states, type AddressInput, type AddressOutput } from "./schema";
@@ -18,8 +17,8 @@ const names = new Set<string>(Object.keys(addressSchema.shape));
 export function CheckoutForm({ shopName, defaultName }: { shopName: string; defaultName: string }) {
   const router = useRouter();
   const cart = useCart();
-  const place = usePlaceOrder();
-  const [method, setMethod] = useState<PaymentMethod>("COD");
+  const { place, queued } = usePlaceOrder();
+  const { method, setMethod } = useMethodChoice();
   const [finishing, setFinishing] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const { register, handleSubmit, setError, formState: { errors } } = useForm<AddressInput, unknown, AddressOutput>({
@@ -28,6 +27,7 @@ export function CheckoutForm({ shopName, defaultName }: { shopName: string; defa
   });
 
   const submit = handleSubmit(async (address) => {
+    if (!method) return;
     setFailure(null);
     setFinishing(true);
     let orderId: number;
@@ -92,8 +92,9 @@ export function CheckoutForm({ shopName, defaultName }: { shopName: string; defa
           ))}
         </ul>
         <p className="num mt-4 flex justify-between border-t border-line pt-4 text-lg font-semibold"><span>Total</span><span>{money(subtotal)}</span></p>
+        {queued && <Notice tone="brand" className="mt-4">Many people are checking out right now. Keep this page open; your order goes through as soon as there is room.</Notice>}
         {failure && <Notice tone="danger" className="mt-4">{failure}</Notice>}
-        <Button type="submit" busy={finishing} className="mt-5 min-h-13 w-full text-lg">Place order</Button>
+        <Button type="submit" busy={finishing} disabled={!method} className="mt-5 min-h-13 w-full text-lg">Place order</Button>
       </section>
     </form>
   );

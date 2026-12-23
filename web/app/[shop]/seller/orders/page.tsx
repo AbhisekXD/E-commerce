@@ -24,18 +24,18 @@ export default async function SellerOrders({ params, searchParams }: Props) {
       <nav aria-label="Filter by status" className="mt-4 -ml-3">
         <ul role="list" className="flex flex-wrap gap-1">
           <li className="ml-3"><Link href="/seller/orders" aria-current={status ? undefined : "true"} className={tab(!status)}>All</Link></li>
-          {(Object.keys(orderLabel) as OrderStatus[]).map((s) => <li key={s}><Link href={`/seller/orders?status=${s}`} aria-current={s === status ? "true" : undefined} className={tab(s === status)}>{orderLabel[s]}</Link></li>)}
+          {(Object.keys(orderLabel) as OrderStatus[]).map((s) => <li key={s}><Link href={`/seller/orders?status=${s}`} aria-current={s === status ? "true" : undefined} className={tab(s === status)}>{s === "PAID" ? "Paid or confirmed" : orderLabel[s]}</Link></li>)}
         </ul>
       </nav>
       {list.items.length === 0
         ? <Empty title={status ? "No orders with this status" : "No orders yet"}>{status ? "Choose another status above." : "Orders appear here as soon as buyers place them."}</Empty>
         : <ul role="list" className="mt-6 divide-y divide-line border-y border-line">
             {list.items.map((o) => (
-              <li key={o.id} className="relative grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-1 py-4 hover:bg-plate/50 md:grid-cols-[6.5rem_minmax(0,1.4fr)_minmax(0,1fr)_9rem_7rem] md:items-center">
+              <li key={o.id} className="relative grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-1 py-4 hover:bg-plate/50 md:grid-cols-[6.5rem_minmax(0,1.2fr)_minmax(0,1fr)_14rem_7rem] md:items-center">
                 <Link href={`/seller/orders/${o.id}`} className="font-semibold after:absolute after:inset-0 hover:underline">Order {o.id}</Link>
                 <p className="min-w-0 max-md:order-3 max-md:col-span-2 [overflow-wrap:anywhere]">{o.customerEmail}</p>
                 <p className="num text-sm text-muted max-md:order-4">{dateTime(o.createdAt)}, {plural(o.lines.reduce((n, l) => n + l.quantity, 0), "item")}</p>
-                <div className="max-md:order-2"><OrderTag status={o.status} /></div>
+                <div className="max-md:order-2"><OrderTag order={o} /></div>
                 <p className="num text-right font-semibold max-md:order-5">{money(o.total)}</p>
               </li>
             ))}

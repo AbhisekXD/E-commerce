@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { testEnv } from "./env";
 import { SHOP_A, signInAs } from "./session";
 
-test("a buyer picks a variant, pays cash, and cancels", async ({ page, context }) => {
+test("a buyer picks a variant, chooses cash, and cannot cancel a confirmed order", async ({ page, context }) => {
   await signInAs(context, "buyer", "flow");
   await page.goto("/p/classic-t-shirt");
   await page.getByRole("radio", { name: "Indigo" }).check({ force: true });
@@ -22,11 +22,31 @@ test("a buyer picks a variant, pays cash, and cancels", async ({ page, context }
   await page.getByLabel("State").selectOption("Maharashtra");
   await page.getByRole("button", { name: "Place order" }).dblclick();
   await expect(page.getByText(/Order placed/)).toBeVisible();
+  await expect(page.getByText("Confirmed, pay on delivery")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancel order" })).toHaveCount(0);
+  await page.goto("/account/orders");
+  await expect(page.getByRole("link", { name: /^Order \d+$/ })).toHaveCount(1);
+});
+
+test("a declined online payment leaves an order that can be paid again or cancelled", async ({ page, context }) => {
+  await signInAs(context, "buyer", "declined");
+  await page.goto("/p/canvas-market-tote");
+  await page.getByRole("button", { name: "Add to cart" }).click();
+  await expect(page.getByTestId("cart-count")).toHaveText("1");
+  await page.goto("/checkout");
+  await page.getByLabel("Full name").fill("Asha Rao");
+  await page.getByLabel("Mobile number").fill("9876543210");
+  await page.getByLabel("House number and street").fill("12 MG Road");
+  await page.getByLabel("PIN code").fill("411001");
+  await page.getByLabel("City or town").fill("Pune");
+  await page.getByLabel("State").selectOption("Maharashtra");
+  await page.getByRole("radio", { name: /Pay online/ }).check();
+  await page.getByRole("button", { name: "Place order" }).click();
+  await expect(page.getByText(/not paid yet/)).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Cash on delivery/ })).toBeVisible();
   await page.getByRole("button", { name: "Cancel order" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel order" }).click();
   await expect(page.locator("header").getByText("Cancelled", { exact: true })).toBeVisible();
-  await page.goto("/account/orders");
-  await expect(page.getByRole("link", { name: /^Order \d+$/ })).toHaveCount(1);
 });
 
 test("the seller's change reaches an open product page live", async ({ browser }) => {
@@ -57,6 +77,9 @@ test("the owner creates a product, adds a photo and sees it in the shop", async 
   const photo = await page.request.get("http://localhost:4010/media/tshirt-3f7a4d-0.webp");
   await page.getByLabel("Add photo for All variants").setInputFiles({ name: "shirt.webp", mimeType: "image/webp", buffer: await photo.body() });
   await expect(page.getByRole("img", { name: "Khadi shirt, All variants, photo 1" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove All variants, photo 1" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove photo" }).click();
+  await expect(page.getByRole("img", { name: "Khadi shirt, All variants, photo 1" })).toHaveCount(0);
   await page.goto("/p/khadi-shirt");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Khadi shirt");
 });
