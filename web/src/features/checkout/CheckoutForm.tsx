@@ -8,7 +8,7 @@ import { lineBlocked, useCart } from "@/features/cart";
 import { MethodPicker, pay } from "@/features/payments";
 import { ApiError, errorText } from "@/shared/api/errors";
 import type { PaymentMethod } from "@/shared/api/types";
-import { money } from "@/shared/lib/format";
+import { listed, money } from "@/shared/lib/format";
 import { Button, buttonClass, Empty, Notice, SelectField, Skeletons, TextField, toast } from "@/shared/ui";
 import { addressSchema, states, type AddressInput, type AddressOutput } from "./schema";
 import { usePlaceOrder } from "./usePlaceOrder";
@@ -86,7 +86,7 @@ export function CheckoutForm({ shopName, defaultName }: { shopName: string; defa
         <ul role="list" className="num mt-4 space-y-3">
           {lines.map((l) => (
             <li key={l.variantId} className="flex justify-between gap-4">
-              <span className="min-w-0">{l.productName}<span className="block text-sm text-muted">{l.label}, quantity {l.quantity}</span></span>
+              <span className="min-w-0">{l.productName}<span className="block text-sm text-muted">{listed(l.label, `quantity ${l.quantity}`)}</span></span>
               <span>{money(l.lineTotal)}</span>
             </li>
           ))}

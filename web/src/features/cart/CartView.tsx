@@ -1,10 +1,11 @@
 "use client";
+import { cx } from "@/shared/lib/cx";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { isBuyer, useUser } from "@/features/auth";
 import { errorText } from "@/shared/api/errors";
 import type { CartLine } from "@/shared/api/types";
-import { money, plural } from "@/shared/lib/format";
+import { listed, money, plural } from "@/shared/lib/format";
 import { Button, buttonClass, Empty, Notice, Plate, Price, ServerLink, Skeletons } from "@/shared/ui";
 import { MAX_QUANTITY, useCart, useSetQuantity } from "./useCart";
 
@@ -59,7 +60,7 @@ function Line({ line: l, onQuantity }: { line: CartLine; onQuantity: (quantity: 
       <Link href={href} aria-hidden tabIndex={-1}><Plate src={l.imageUrl} alt="" sizes="112px" className="aspect-4/5" /></Link>
       <div className="min-w-0">
         <h2 className="text-base leading-snug font-semibold [font-stretch:100%]"><Link href={href} className="hover:underline">{l.productName}</Link></h2>
-        <p className="text-sm text-muted">{l.label}</p>
+        {l.label && <p className="text-sm text-muted">{l.label}</p>}
         <Price price={l.unitPrice} mrp={l.mrp} />
         {lineBlocked(l) && <p className="text-sm font-medium text-danger">{l.sellable ? "Sold out" : "No longer sold"}</p>}
         {!lineBlocked(l) && l.stock === "LOW_STOCK" && <p className="text-sm font-medium text-warn">Only a few left</p>}
@@ -71,10 +72,10 @@ function Line({ line: l, onQuantity }: { line: CartLine; onQuantity: (quantity: 
               <button type="button" className={step} aria-label="One more" disabled={l.quantity >= MAX_QUANTITY} onClick={() => onQuantity(l.quantity + 1)}><Plus aria-hidden className="size-4" /></button>
             </div>
           )}
-          <Button tone="quiet" className="px-3" aria-label={`Remove ${l.productName}, ${l.label}`} onClick={() => onQuantity(0)}><Trash2 aria-hidden className="size-4" />Remove</Button>
+          <Button tone="quiet" className="px-3" aria-label={`Remove ${listed(l.productName, l.label)}`} onClick={() => onQuantity(0)}><Trash2 aria-hidden className="size-4" /><span className="max-sm:hidden">Remove</span></Button>
         </div>
       </div>
-      <p className="num col-start-2 mt-2 font-semibold sm:col-start-3 sm:mt-0"><span className="sr-only">Line total </span>{money(l.lineTotal)}</p>
+      <p className={cx("num col-start-2 mt-2 font-semibold sm:col-start-3 sm:mt-0", l.quantity === 1 && "max-sm:hidden")}><span className="sr-only">Line total </span>{money(l.lineTotal)}</p>
     </li>
   );
 }

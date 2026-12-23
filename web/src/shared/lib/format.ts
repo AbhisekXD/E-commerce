@@ -19,3 +19,6 @@ export const calendarDay = (isoDay: string) => shortDay.format(new Date(`${isoDa
 export const priceRange = (min: number, max: number) => (min === max ? money(min) : `From ${money(min)}`);
 export const percentOff = (price: number, mrp: number | null) => (mrp && mrp > price ? Math.floor(((mrp - price) / mrp) * 100) : 0);
 export const plural = (n: number, one: string, many = `${one}s`) => `${count.format(n)} ${n === 1 ? one : many}`;
+
+/** "Kurta, M / Red", or just "Kurta" for a product that comes in one form. */
+export const listed = (...parts: string[]) => parts.filter(Boolean).join(", ");

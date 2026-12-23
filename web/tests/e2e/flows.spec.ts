@@ -29,15 +29,15 @@ test("a buyer picks a variant, pays cash, and cancels", async ({ page, context }
   await expect(page.getByRole("link", { name: /^Order \d+$/ })).toHaveCount(1);
 });
 
-test("the seller's change reaches an open product page and the buyer's order", async ({ browser }) => {
+test("the seller's change reaches an open product page live", async ({ browser }) => {
   const buyerContext = await browser.newContext(), ownerContext = await browser.newContext();
   await signInAs(buyerContext, "buyer", "live-buyer");
   await signInAs(ownerContext, "owner", "live-owner");
   const product = await buyerContext.newPage(), desk = await ownerContext.newPage();
-  await product.goto("/p/kantha-stitch-stole");
+  await product.goto("/p/block-print-stole");
   await expect(product.getByText("In stock")).toBeVisible();
-  await desk.goto("/seller/inventory?page=2");
-  await desk.getByRole("button", { name: /Adjust stock of Kantha/ }).click();
+  await desk.goto("/seller/inventory");
+  await desk.getByRole("button", { name: "Adjust stock of Block print stole, Haldi" }).click();
   await desk.getByRole("radio", { name: "Remove units" }).check();
   await desk.getByLabel("Units", { exact: true }).fill("38");
   await desk.getByRole("button", { name: "Update stock" }).click();
@@ -99,10 +99,18 @@ test("the server refuses what a page must not do", async ({ request }) => {
   expect((await send("0".repeat(64))).status()).toBe(401);
 });
 
-test("product pages are cached and carry security headers; private pages are not", async ({ request, page, context }) => {
-  await request.get("http://shop-a.localhost:3000/p/striped-table-runner");
-  const res = await request.get("http://shop-a.localhost:3000/p/striped-table-runner");
-  expect(res.headers()["x-nextjs-cache"]).toBe("HIT");
+test("repeat product views do not reach the API until it announces a change; private pages are never stored", async ({ request, page, context }) => {
+  const at = "http://shop-a.localhost:3000", path = "/p/striped-table-runner";
+  const calls = async () => ((await (await request.get("http://localhost:4010/hits")).json()) as Record<string, number>)["/api/products/striped-table-runner"];
+  await request.get(at + path);
+  const before = await calls();
+  await request.get(at + path);
+  const res = await request.get(at + path);
+  expect(await calls()).toBe(before);
+  const body = JSON.stringify({ tenantId: SHOP_A, slug: "striped-table-runner" });
+  await request.post(`${at}/api/revalidate`, { data: Buffer.from(body), headers: { "Content-Type": "application/json", "x-signature": createHmac("sha256", testEnv.REVALIDATE_SECRET).update(body).digest("hex") } });
+  await request.get(at + path);
+  expect(await calls()).toBe((before ?? 0) + 1);
   expect(res.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
   await signInAs(context, "buyer", "headers");
   const own = await page.request.get("/account/orders");

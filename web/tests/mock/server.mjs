@@ -220,6 +220,7 @@ function allow(access, u, tenant) {
   const ok = access === "STAFF" ? u.roles.some((r) => r === "SHOP_ADMIN" || r === "SHOP_STAFF") : u.roles.includes(access);
   if (!ok || (access !== "PLATFORM_ADMIN" && u.tenant !== tenant)) throw new Fail(403, "FORBIDDEN", "Not allowed");
 }
+const hits = {};
 const uploads = new Map(), pictures = new Map();
 const json = (res, s, body) => { res.writeHead(s, { "Content-Type": "application/json" }); res.end(body === undefined ? undefined : JSON.stringify(body)); };
 
@@ -228,6 +229,8 @@ createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);
   const raw = Buffer.concat(chunks);
   try {
+    hits[path] = (hits[path] ?? 0) + 1;
+    if (path === "/hits") return json(res, 200, hits);
     if (path === "/health") return json(res, 200, { status: "UP" });
     if (path.startsWith("/media/")) {
       const m = /^\/media\/(\w+)-([0-9a-f]{6})-(-?\d+)\.webp$/.exec(path); if (!m || !kinds.includes(m[1])) return json(res, 404, {});

@@ -14,7 +14,7 @@ function contentSecurityPolicy(): string {
   const dev = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
   return [
     "default-src 'self'",
-    // Shop pages are cached for everyone, so a per-request nonce is not possible.
+    // Shop pages may be cached for everyone, so a per-request nonce is not possible.
     `script-src 'self' 'unsafe-inline'${dev} https://checkout.razorpay.com`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${media}`,

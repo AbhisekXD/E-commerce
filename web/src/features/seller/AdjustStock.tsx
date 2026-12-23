@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { http } from "@/shared/api/http";
 import type { InventoryRow } from "@/shared/api/types";
-import { number } from "@/shared/lib/format";
+import { listed, number } from "@/shared/lib/format";
 import { Button, Dialog, SelectField, TextField, toast } from "@/shared/ui";
 
 const reasons = ["New delivery", "Customer return", "Damaged", "Count correction"];
@@ -29,8 +29,8 @@ export function AdjustStock({ row }: { row: InventoryRow }) {
   };
   return (
     <>
-      <Button tone="secondary" aria-label={`Adjust stock of ${row.productName}, ${row.label}`} onClick={() => setOpen(true)}>Adjust</Button>
-      <Dialog open={open} onOpenChange={setOpen} title="Adjust stock" description={`${row.productName}, ${row.label}. ${number(row.available)} available now.`}>
+      <Button tone="secondary" aria-label={`Adjust stock of ${listed(row.productName, row.label)}`} onClick={() => setOpen(true)}>Adjust</Button>
+      <Dialog open={open} onOpenChange={setOpen} title="Adjust stock" description={`${listed(row.productName, row.label)}. ${number(row.available)} available now.`}>
         <form noValidate className="space-y-5" onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <fieldset className="flex gap-6">
             <legend className="mb-1 text-sm font-semibold">Change</legend>

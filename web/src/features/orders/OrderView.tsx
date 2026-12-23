@@ -7,7 +7,7 @@ import { MethodPicker, pay, type PaymentOutcome } from "@/features/payments";
 import { http } from "@/shared/api/http";
 import type { Order, OrderStatus, PaymentMethod } from "@/shared/api/types";
 import { cx } from "@/shared/lib/cx";
-import { dateTime, money } from "@/shared/lib/format";
+import { dateTime, listed, money } from "@/shared/lib/format";
 import { Button, ConfirmDialog, Notice, OrderTag, toast } from "@/shared/ui";
 
 const CONFIRM_POLL_MS = 3_000;
@@ -74,7 +74,7 @@ export function OrderView({ initial, shopName, visit }: { initial: Order; shopNa
           <ul role="list" className="num mt-4 divide-y divide-line border-y border-line">
             {order.lines.map((l) => (
               <li key={l.variantId} className="flex justify-between gap-4 py-4">
-                <span className="min-w-0"><span className="font-semibold">{l.productName}</span><span className="block text-sm text-muted">{l.variantLabel}, {l.quantity} × {money(l.unitPrice)}</span></span>
+                <span className="min-w-0"><span className="font-semibold">{l.productName}</span><span className="block text-sm text-muted">{listed(l.variantLabel, `${l.quantity} × ${money(l.unitPrice)}`)}</span></span>
                 <span>{money((Math.round(l.unitPrice * 100) * l.quantity) / 100)}</span>
               </li>
             ))}

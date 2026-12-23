@@ -3,7 +3,7 @@ import { ApiError, errorText, toApiError } from "@/shared/api/errors";
 import { niceMax } from "@/features/seller/RevenueChart";
 import { productJsonLd } from "@/features/catalog/jsonLd";
 import { toSort } from "@/features/catalog/sorts";
-import { calendarDay, money, percentOff, plural, priceRange } from "@/shared/lib/format";
+import { calendarDay, listed, money, percentOff, plural, priceRange } from "@/shared/lib/format";
 import { contrast, shopBrand, shopTagline, safeSwatch } from "@/shared/lib/theme";
 import { pageNumber, query, safeRedirect, slugify } from "@/shared/lib/url";
 import { tshirt } from "./fixtures";
@@ -23,6 +23,8 @@ describe("format", () => {
   it("names ranges, counts and days", () => {
     expect(priceRange(1, 1)).toBe("₹1");
     expect(priceRange(1, 2)).toBe("From ₹1");
+    expect(listed("Kurta", "M / Red")).toBe("Kurta, M / Red");
+    expect(listed("Tote", "")).toBe("Tote");
     expect(plural(1, "item")).toBe("1 item");
     expect(plural(2, "item")).toBe("2 items");
     expect(calendarDay("2026-12-23")).toBe("23 Dec");

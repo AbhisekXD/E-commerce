@@ -5,7 +5,7 @@ import { shopTagline } from "@/shared/lib/theme";
 import { buttonClass, Empty, Plate, Price } from "@/shared/ui";
 
 export const revalidate = 60;
-/** Nothing is built ahead; the page is made on its first visit and then kept per shop. Only cached pages may say this. */
+/** Allows this page to be cached per shop (see README for what Next.js 15 does with it). Pages that read the session must not say this. */
 export const generateStaticParams = () => [];
 const SIZE = 13;
 

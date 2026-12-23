@@ -33,7 +33,7 @@ export default async function Inventory({ params, searchParams }: Props) {
             <tbody className="max-md:block">
               {list.items.map((r) => (
                 <tr key={r.variantId} className="border-b border-line max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-4 max-md:gap-y-1 max-md:py-4">
-                  <th scope="row" className="py-3 font-normal max-md:p-0"><span className="font-semibold">{r.productName}</span>, {r.label}<span className="block text-sm text-muted [overflow-wrap:anywhere]">{r.sku}</span></th>
+                  <th scope="row" className="py-3 font-normal max-md:p-0"><span className="font-semibold">{r.productName}</span>{r.label && `, ${r.label}`}<span className="block text-sm text-muted [overflow-wrap:anywhere]">{r.sku}</span></th>
                   <td className="max-md:justify-self-end"><StockTag status={r.status} /></td>
                   <td className="text-right font-semibold max-md:text-left"><span className="font-normal md:hidden">Available </span>{number(r.available)}<span className="ml-4 font-normal text-muted md:hidden">Reserved {number(r.reserved)}</span></td>
                   <td className="px-6 text-right max-md:hidden">{number(r.reserved)}</td>
