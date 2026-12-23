@@ -1,0 +1,72 @@
+# --- Secrets and local configuration (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+application-secrets.yml
+**/secrets/
+kubeconfig
+*.kubeconfig
+
+# --- Java / Maven ---
+target/
+*.class
+*.hprof
+hs_err_pid*.log
+replay_pid*.log
+.flattened-pom.xml
+dependency-reduced-pom.xml
+
+# --- Next.js frontend (web/) ---
+node_modules/
+.pnpm-store/
+.next/
+web/out/
+web/build/
+web/coverage/
+*.tsbuildinfo
+playwright-report/
+test-results/
+.lighthouseci/
+npm-debug.log*
+pnpm-debug.log*
+
+# --- Generated API and load-test output ---
+/build/
+.scannerwork/
+
+# --- Local data and dumps ---
+*.dump
+*.sql.gz
+/backups/
+
+# --- IDEs and editors ---
+.idea/
+*.iml
+/out/
+.vscode/*
+!.vscode/extensions.json
+.settings/
+.classpath
+.project
+.factorypath
+*.swp
+*~
+
+# --- Claude Code local settings ---
+.claude/settings.local.json
+.claude/worktrees/
+
+# --- Logs and OS files ---
+*.log
+logs/
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/

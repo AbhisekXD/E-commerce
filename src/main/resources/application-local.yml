@@ -1,0 +1,39 @@
+# Local development against docker-compose.yml.
+# Secrets are read from the git-ignored .env file; copy .env.example to .env first.
+spring:
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    url: jdbc:postgresql://localhost:5432/shop
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/shop
+
+  # The clients for the services below are added in later phases; until then these values are unused.
+  data:
+    mongodb:
+      uri: mongodb://shop:${MONGO_PASSWORD}@localhost:27017/catalog?authSource=admin
+    redis:
+      host: localhost
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+  elasticsearch:
+    uris: http://localhost:9200
+  kafka:
+    bootstrap-servers: localhost:9092
+
+app:
+  storage:
+    endpoint: http://localhost:9000
+    public-base-url: http://localhost:9000/shop-media
+    region: us-east-1
+    access-key: ${S3_ACCESS_KEY}
+    secret-key: ${S3_SECRET_KEY}
+    media-bucket: shop-media
+    private-bucket: shop-private
+
+logging:
+  level:
+    com.shop: DEBUG

@@ -1,0 +1,54 @@
+# Shared by every environment. Secrets always come from the environment, never from this file.
+spring:
+  application:
+    name: shop-api
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    # The app role is subject to Row-Level Security. Never point this at the owner/superuser.
+    username: shop_app
+    password: ${DB_APP_PASSWORD}
+    hikari:
+      maximum-pool-size: 30
+      auto-commit: false
+      connection-timeout: 2000
+      leak-detection-threshold: 20000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc.batch_size: 50
+        order_inserts: true
+        order_updates: true
+        default_batch_fetch_size: 100
+        query.in_clause_parameter_padding: true
+        connection.provider_disables_autocommit: true
+  flyway:
+    enabled: true
+    # Migrations run as the schema owner, which also creates the shop_app and shop_platform roles.
+    user: ${DB_OWNER_USER:shop}
+    password: ${DB_PASSWORD}
+    placeholders:
+      shop_app_password: ${DB_APP_PASSWORD}
+      shop_platform_password: ${DB_PLATFORM_PASSWORD}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          audiences: shop-api
+
+server:
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
