@@ -28,6 +28,8 @@ public abstract class AbstractIntegrationTest {
     registry.add("DB_PASSWORD", () -> TestDatabase.OWNER_PASSWORD);
     registry.add("DB_APP_PASSWORD", () -> TestDatabase.APP_PASSWORD);
     registry.add("DB_PLATFORM_PASSWORD", () -> TestDatabase.PLATFORM_PASSWORD);
+    registry.add("spring.data.redis.host", TestRedis::host);
+    registry.add("spring.data.redis.port", TestRedis::port);
     registry.add("INTERNAL_API_TOKEN", () -> INTERNAL_TOKEN);
     // Keys are fetched on first use, so no identity provider is needed to start the context.
     registry.add(
