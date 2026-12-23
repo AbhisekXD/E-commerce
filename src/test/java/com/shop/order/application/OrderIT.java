@@ -1,6 +1,7 @@
 package com.shop.order.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.PATCH;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -98,6 +99,7 @@ class OrderIT extends AbstractIntegrationTest {
     buyer.get("/api/cart").andExpect(jsonPath("$.data.lines.length()").value(2));
     buyer.get("/api/orders").andExpect(jsonPath("$.data").isEmpty());
 
+    buyer.call(DELETE, "/api/cart/items/" + last, null).andExpect(status().isOk());
     ShopFixtures.database(db -> db.update("UPDATE product_variants SET active = false WHERE id = ?", plenty));
     buyer.checkout("late").andExpect(status().isUnprocessableEntity())
         .andExpect(jsonPath("$.message").value("Cotton T-shirt is no longer available"));

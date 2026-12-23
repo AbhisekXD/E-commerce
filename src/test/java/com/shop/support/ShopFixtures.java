@@ -47,7 +47,10 @@ public class ShopFixtures {
 
   /** Bare order rows of one customer, for tests of modules that only refer to orders. */
   public static List<Long> orders(TestShop shop, int count) {
-    UUID tenant = shop.id().value();
+    return orders(shop.id().value(), count);
+  }
+
+  public static List<Long> orders(UUID tenant, int count) {
     return database(db -> {
       long customer = db.queryForObject(
           "INSERT INTO customers (tenant_id, keycloak_id, email) VALUES (?, gen_random_uuid(), 'a@shop.test') RETURNING id",
