@@ -13,7 +13,8 @@ ARG MEDIA_ORIGIN=http://localhost:9000
 ENV MEDIA_ORIGIN=$MEDIA_ORIGIN
 COPY web ./
 COPY --from=deps /app/node_modules ./node_modules
-RUN npm run build
+# public/ is optional in Next.js, but the copy below needs it to exist.
+RUN mkdir -p public && npm run build
 
 FROM node:22-alpine
 WORKDIR /app
