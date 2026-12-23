@@ -1,6 +1,10 @@
 package com.shop.common.security;
 
 import com.shop.common.exception.ErrorCode;
+import com.shop.common.ratelimit.RateLimitFilter;
+import com.shop.common.ratelimit.RateLimitProperties;
+import com.shop.common.ratelimit.RateLimiter;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -15,13 +19,15 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
+@EnableConfigurationProperties(RateLimitProperties.class)
 public class SecurityConfig {
 
   private static final String SHOP_ADMIN = "SHOP_ADMIN";
   private static final String SHOP_STAFF = "SHOP_STAFF";
 
   @Bean
-  SecurityFilterChain api(HttpSecurity http, ErrorWriter errors) throws Exception {
+  SecurityFilterChain api(HttpSecurity http, ErrorWriter errors, RateLimiter limiter,
+      RateLimitProperties limits) throws Exception {
     AuthenticationEntryPoint unauthorized = (req, res, e) -> {
       res.setHeader("WWW-Authenticate", "Bearer");
       errors.write(req, res, ErrorCode.UNAUTHORIZED, null);
@@ -48,6 +54,7 @@ public class SecurityConfig {
             .accessDeniedHandler(forbidden))
         .exceptionHandling(e -> e.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
         .addFilterBefore(new TenantTokenFilter(), AuthorizationFilter.class)
+        .addFilterBefore(new RateLimitFilter(limiter, limits, errors), AuthorizationFilter.class)
         .build();
   }
 }
