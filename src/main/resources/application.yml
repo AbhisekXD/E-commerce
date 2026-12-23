@@ -87,3 +87,19 @@ app:
     realm: shop
     client-id: shop-admin-cli
     client-secret: ${SHOP_ADMIN_CLIENT_SECRET:}
+
+springdoc:
+  default-produces-media-type: application/json
+  swagger-ui:
+    path: /swagger-ui.html
+    oauth:
+      client-id: postman
+      use-pkce-with-authorization-code-grant: true
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+springdoc:
+  swagger-ui:
+    enabled: false

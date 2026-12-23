@@ -5,8 +5,8 @@ import org.testcontainers.containers.GenericContainer;
 /** One Redis container per JVM. */
 public final class TestRedis {
 
-  private static final int PORT = 6379;
-  private static final GenericContainer<?> CONTAINER = new GenericContainer<>("redis:7-alpine").withExposedPorts(PORT);
+  private static final GenericContainer<?> CONTAINER =
+      new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
 
   static {
     CONTAINER.start();
@@ -19,6 +19,6 @@ public final class TestRedis {
   }
 
   public static int port() {
-    return CONTAINER.getMappedPort(PORT);
+    return CONTAINER.getMappedPort(6379);
   }
 }
