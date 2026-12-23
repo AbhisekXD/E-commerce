@@ -168,10 +168,23 @@ class PaymentIT extends AbstractIntegrationTest {
   }
 
   @Test
-  void aFailedPaymentCancelsAndMoneyArrivingLaterIsRefundedOnce() throws Exception {
+  void aDeclinedAttemptLeavesTheOrderPayable() throws Exception {
     long order = buyer.placeOrder(shirt, 1);
     String ref = startOnline(order);
     deliver("payment.failed", FakeRazorpay.payment(newId(), ref, "failed", 49950, "INR"));
+    assertOrder(order, "PENDING_PAYMENT");
+    assertThat(startOnline(order)).isEqualTo(ref);
+
+    deliver("payment.captured", FakeRazorpay.payment(newId(), ref, "captured", 49950, "INR"));
+    assertOrder(order, "PAID");
+    assertThat(paymentStatus(order)).isEqualTo("CAPTURED");
+  }
+
+  @Test
+  void moneyArrivingAfterTheOrderWasCancelledIsRefundedOnce() throws Exception {
+    long order = buyer.placeOrder(shirt, 1);
+    String ref = startOnline(order);
+    buyer.call(POST, "/api/orders/" + order + "/cancel", null).andExpect(status().isOk());
     assertOrder(order, "CANCELLED");
     assertThat(fixtures.available(shop, shirt)).isEqualTo(5);
 

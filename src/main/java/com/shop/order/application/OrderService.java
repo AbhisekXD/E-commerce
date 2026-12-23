@@ -104,12 +104,6 @@ public class OrderService implements OrderPaymentPort, ReservationExpiryHandler 
     transitions.apply(order, OrderStatus.PAID);
   }
 
-  @Override
-  @Transactional(propagation = Propagation.MANDATORY)
-  public void paymentFailed(Long orderId) {
-    transitions.apply(locked(orderId), OrderStatus.CANCELLED);
-  }
-
   private Order locked(Long orderId) {
     return Preconditions.requireFound(orders.lockById(orderId), ORDER, orderId);
   }

@@ -12,6 +12,4 @@ public interface OrderPaymentPort {
 
   /** The order is confirmed. For cash on delivery the money follows later. */
   void confirm(Long orderId, String paymentMethod);
-
-  void paymentFailed(Long orderId);
 }

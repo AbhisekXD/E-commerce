@@ -118,13 +118,10 @@ class PaymentLedger {
         new PaymentCapturedEvent(order.id(), payment.getId(), event.amountMinor(), payment.getCurrency()));
   }
 
+  /** One declined attempt. The buyer can try again on the same gateway order until the stock hold runs out. */
   private void failed(PayableOrder order, Payment payment, GatewayEvent event) {
-    if (payment.getStatus() == PaymentStatus.FAILED) {
+    if (!order.awaitingPayment()) {
       return;
-    }
-    payment.fail();
-    if (order.awaitingPayment()) {
-      orders.paymentFailed(order.id());
     }
     events.publish(new PaymentFailedEvent(order.id(), payment.getId(), event.reason()));
   }
