@@ -8,11 +8,15 @@ Status: TODO, WIP, DONE (all gates green), PARTIAL (what is missing is listed un
 | 1. Foundation | skeleton, common module, V1-V3 with RLS, local profile, Testcontainers base | DONE | 87 unit, 13 integration, 0 failures | `./mvnw verify` BUILD SUCCESS, coverage gate met. Compose DB: no tables before; V1-V3 after, RLS enabled and forced on all 7 tenant tables |
 | 2. Tenancy and identity | tenant filter, tenant-aware transactions, resource server, customers, shop onboarding | DONE | 101 unit, 28 integration in total, 0 failures | `./mvnw verify` BUILD SUCCESS, coverage gate met. Live on compose: shop chosen by host, a token of shop A is 200 on A and 403 on B, platform API 403 for customers |
 | 3. Catalog, inventory, media | product and variants API, stock locking and gate, MinIO uploads and resizing, V4-V5 | DONE | 155 unit, 66 integration in total, 0 failures | `./mvnw verify` BUILD SUCCESS, coverage gate met. 200 parallel reservations for 50 units: exactly 50 held |
-| 4. Events | outbox, Kafka relay and consumers, Mongo, Elasticsearch, cache, Bloom | WIP | | |
+| 4. Events | outbox, Kafka relay and consumers, Mongo, Elasticsearch, cache, Bloom, V6-V7 | DONE | part of the final 199 unit, 126 integration, 0 failures | Live on compose: every outbox event published, all photos resized, a search with a typo finds the product and the other shop does not see it |
 | 5. Selling | cart, wishlist, stock gate, checkout, orders, payments, webhooks, V8-V10 | PARTIAL | 171 unit, 93 integration in total, 0 failures | `./mvnw verify` BUILD SUCCESS, coverage gate met. 200 buyers, 50 units: 50 orders, 150 refused, stock 0. The declined-attempt change after that was checked with the order, payment and concurrency tests only |
-| 6. Edge of the API | realtime SSE service, rate limits, bulkheads, OpenAPI, Postman | WIP | API side: 5 unit, 4 integration. Realtime: 15 unit, 7 integration | `shop-realtime` verify BUILD SUCCESS |
-| 7. Web | Next.js: public pages, buyer account, seller area, platform admin | WIP | | |
+| 6. Edge of the API | realtime SSE service, rate limits, bulkheads, OpenAPI, Postman | DONE | API: part of the final numbers. Realtime: 15 unit, 7 integration, 0 failures | `shop-realtime` verify BUILD SUCCESS. Postman flow through Newman: 9 of 9 checks |
+| 7. Web | Next.js: public pages, buyer account, seller area, platform admin | DONE | 104 unit, 36 browser tests on mock data, 3 real login, 3 on the running system | Lint, types and production build clean. On the running system: an order from search to delivery, a seller's product with photo, a new shop opened and closed. Looked at by eye: home, category and product pages, seller overview, products and orders |
 | 8. Operations | k3s manifests, sizing, CI, k6 | PARTIAL | | All three images build and start. A k3s 1.31 API server accepted the manifests in a dry run |
+
+Final backend run on 2026-12-24: `./mvnw verify` BUILD SUCCESS, 199 unit and 126 integration tests, 0 failures, coverage gate met.
+Compose DB: V1-V3 before, V4-V10 applied at the first start of the full system; 22 tables with forced RLS, 4 without by design.
+k6, product browsing with 100 users for about 50 s on this PC: 2,313 of 2,313 checks, no errors, p95 about 100 ms.
 
 ## Decisions
 
@@ -50,6 +54,11 @@ Chosen during the build, open to change:
 - Payments: Razorpay was tested against a local fake only. Stripe and encrypted per-shop keys in the database are not built; per-shop keys come from configuration.
 - Images: WebP and AVIF are stored but not resized. Originals keep their EXIF data and are public.
 - Catalog: variants and options cannot be added to an existing product.
+- Catalog: no endpoints to delete a product, reorder photos or save addresses; MRP and category cannot be cleared.
+- Orders: a refund does not put the stock back, and a cancelled cash-on-delivery order is shown as refunded.
+- Web: the API does not tell the web app about changes, so changes made outside the web app can be up to 10 minutes old on public pages.
+- Search: no command to rebuild the whole Elasticsearch index.
+- Load: the 5,000-user and flash-sale k6 runs were not done; overselling is covered by the 200-buyer integration test.
 - Operations: nothing has run in a live cluster; the CI workflow has not run on GitHub; no staging overlay, dashboards, Sonar or off-site backups.
 - Production: SMTP must be set up for email verification, and each new shop's address must be added to the Keycloak client `shop-web`.
 

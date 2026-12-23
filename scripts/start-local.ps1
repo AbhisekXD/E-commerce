@@ -31,7 +31,9 @@ foreach ($port in 8080, 8090, 3000) {
 }
 if (-not (Test-Path (Join-Path $web '.env.local'))) { throw 'web\.env.local is missing, see README.md.' }
 
+# Only the exit code counts: with redirected output, PowerShell 5.1 takes any warning on stderr for an error.
 function Invoke-Step([string]$file, [string[]]$arguments, [string]$folder) {
+  $ErrorActionPreference = 'Continue'
   Push-Location $folder
   try { & $file @arguments; if ($LASTEXITCODE -ne 0) { throw "$file $arguments failed" } } finally { Pop-Location }
 }
@@ -48,8 +50,7 @@ if ($Build -or -not (Test-Path (Join-Path $web '.next\BUILD_ID'))) {
   Invoke-Step 'npm.cmd' @('run', 'build') $web
 }
 
-Push-Location $root
-try { docker compose up -d } finally { Pop-Location }
+Invoke-Step 'docker' @('compose', 'up', '-d') $root
 
 function Start-Part([string]$name, [string]$file, [string[]]$arguments, [string]$folder) {
   $p = Start-Process $file -ArgumentList $arguments -WorkingDirectory $folder -WindowStyle Hidden -PassThru `
