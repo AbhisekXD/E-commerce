@@ -20,6 +20,8 @@
   <properties>
     <java.version>25</java.version>
     <it.forks>2</it.forks>
+    <aws-sdk.version>2.28.16</aws-sdk.version>
+    <thumbnailator.version>0.4.20</thumbnailator.version>
     <!-- Versions that must understand Java 25 class files or Docker Engine 29 -->
     <lombok.version>1.18.48</lombok.version>
     <testcontainers.version>1.21.4</testcontainers.version>
@@ -53,6 +55,28 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>s3</artifactId>
+      <version>${aws-sdk.version}</version>
+      <exclusions>
+        <!-- Only the blocking client is used. -->
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>netty-nio-client</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>apache-client</artifactId>
+      <version>${aws-sdk.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>net.coobird</groupId>
+      <artifactId>thumbnailator</artifactId>
+      <version>${thumbnailator.version}</version>
     </dependency>
 
     <dependency>
@@ -125,6 +149,11 @@
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>minio</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
