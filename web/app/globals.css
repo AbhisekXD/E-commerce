@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@source "../src";
+
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-ground: #ffffff;
+  --color-ink: #14262a;
+  --color-muted: #50646a;
+  --color-plate: #e6eeed;
+  --color-line: #cfdbd9;
+  --color-field: #7a8f8f;
+  --color-brand: var(--brand);
+  --color-brand-deep: color-mix(in oklab, var(--brand) 82%, black);
+  --color-brand-wash: color-mix(in oklab, var(--brand) 9%, white);
+  --color-marigold: #f6b93b;
+  --color-danger: #a92a20;
+  --color-danger-wash: #fbeae8;
+  --color-ok: #1c6b3c;
+  --color-ok-wash: #e5f2ea;
+  --color-warn: #7a4a00;
+  --color-warn-wash: #fdf1d9;
+
+  --font-sans: "Anek Latin Variable", "Segoe UI", system-ui, sans-serif;
+  --radius-*: initial;
+  --radius-sm: 4px;
+  --radius-full: 999px;
+  --shadow-*: initial;
+  --shadow-float: 0 12px 32px -8px rgb(20 38 42 / 0.28);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.25;
+  --text-2xl: clamp(1.625rem, 1.3rem + 1.4vw, 2.25rem);
+  --text-2xl--line-height: 1.15;
+  --text-3xl: clamp(2.25rem, 1.6rem + 2.9vw, 4rem);
+  --text-3xl--line-height: 1.02;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+}
+
+:root { --brand: #0b5c63; }
+
+@layer base {
+  html { scroll-padding-top: 5rem; -webkit-text-size-adjust: 100%; }
+  body { background: var(--color-ground); color: var(--color-ink); font-size: var(--text-base); line-height: var(--text-base--line-height); accent-color: var(--brand); }
+  h1, h2, h3 { font-stretch: 118%; font-weight: 640; text-wrap: balance; }
+  h1, h2 { letter-spacing: -0.015em; }
+  p { text-wrap: pretty; }
+  ::selection { background: var(--brand); color: white; }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; border-radius: 2px; }
+  .on-brand :focus-visible { outline-color: white; }
+  button, [role="button"], a, summary, label:has(input) { touch-action: manipulation; }
+  button:not(:disabled), summary, label:has(input), select { cursor: pointer; }
+  :disabled { cursor: not-allowed; }
+  input::placeholder, textarea::placeholder { color: var(--color-muted); opacity: 1; }
+  table { font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+@utility shell { width: 100%; max-width: 84rem; margin-inline: auto; padding-inline: clamp(1rem, 3.5vw, 2rem); }
+@utility num { font-variant-numeric: tabular-nums; }
+@utility quiet-link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; &:hover { text-decoration-thickness: 2px; } }
+
+@keyframes sheet-in { from { transform: translateX(-100%); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pulse-soft { 50% { opacity: 0.55; } }
+@utility anim-sheet { animation: sheet-in 220ms var(--ease-out); }
+@utility anim-rise { animation: rise-in 180ms var(--ease-out); }
+@utility anim-fade { animation: fade-in 160ms var(--ease-out); }
+@utility skeleton { background: var(--color-plate); border-radius: 4px; animation: pulse-soft 1.4s ease-in-out infinite; }
