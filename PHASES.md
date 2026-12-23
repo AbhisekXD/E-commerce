@@ -48,3 +48,6 @@ Chosen during the build, open to change:
 | V3 catalog | V2, V12, V13 |
 
 Later migrations are created with `tenant_id` and RLS from the start.
+
+Migration numbers reserved: V4 inventory, V5 media, V6 outbox and consumers, V7 notifications, V8 cart and wishlist,
+V9 orders, V10 payments.

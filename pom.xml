@@ -19,6 +19,7 @@
 
   <properties>
     <java.version>25</java.version>
+    <it.forks>2</it.forks>
     <!-- Versions that must understand Java 25 class files or Docker Engine 29 -->
     <lombok.version>1.18.48</lombok.version>
     <testcontainers.version>1.21.4</testcontainers.version>
@@ -156,6 +157,11 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
+        <!-- Two JVMs side by side, each with its own containers. More would strain Docker's memory. -->
+        <configuration>
+          <forkCount>${it.forks}</forkCount>
+          <reuseForks>true</reuseForks>
+        </configuration>
         <executions>
           <execution>
             <goals>
