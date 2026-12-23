@@ -5,6 +5,7 @@ import com.shop.catalog.application.port.CatalogQueryPort.VariantSnapshot;
 import com.shop.common.response.PageResponse;
 import com.shop.common.util.SecurityUtils;
 import com.shop.inventory.application.port.StockStatus;
+import com.shop.inventory.application.port.StockSummaryPort;
 import com.shop.inventory.domain.Inventory;
 import com.shop.inventory.infrastructure.InventoryRepository;
 import java.util.List;
@@ -20,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Stock as the seller sees it: exact counts, with product names. */
 @Service
 @RequiredArgsConstructor
-public class InventoryAdminService {
+public class InventoryAdminService implements StockSummaryPort {
 
   public record StockRow(Long variantId, Long productId, String productName, String label, String sku, int available,
       int reserved, StockStatus status) {}
@@ -36,6 +37,12 @@ public class InventoryAdminService {
         : inventory.findAll((Pageable) PageRequest.of(page, size, Sort.by("id")));
     var names = catalog.variants(rows.map(Inventory::getVariantId).getContent());
     return PageResponse.from(rows.map(r -> toRow(r, names)));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public long lowStockVariants() {
+    return inventory.countByAvailableLessThanEqual(StockStatus.LOW);
   }
 
   @Transactional

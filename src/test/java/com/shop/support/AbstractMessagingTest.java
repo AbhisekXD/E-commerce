@@ -1,6 +1,7 @@
 package com.shop.support;
 
 import java.time.Duration;
+import java.util.UUID;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.elasticsearch.ElasticsearchContainer;
@@ -18,6 +19,9 @@ public abstract class AbstractMessagingTest extends AbstractIntegrationTest {
           .withEnv("ES_JAVA_OPTS", "-Xms512m -Xmx512m")
           .withStartupTimeout(Duration.ofMinutes(4)); // slow on a busy machine
 
+  protected static final String WEBHOOK_SECRET = UUID.randomUUID().toString();
+  private static final FakeRazorpay RAZORPAY = new FakeRazorpay();
+
   static {
     Startables.deepStart(KAFKA, ELASTIC).join();
   }
@@ -32,5 +36,9 @@ public abstract class AbstractMessagingTest extends AbstractIntegrationTest {
     registry.add("spring.kafka.listener.concurrency", () -> 1);
     registry.add("spring.kafka.admin.auto-create", () -> true);
     registry.add("spring.elasticsearch.uris", ELASTIC::getHttpHostAddress);
+    registry.add("app.payments.razorpay.base-url", RAZORPAY::url);
+    registry.add("app.payments.razorpay.key-id", () -> "test-key");
+    registry.add("app.payments.razorpay.key-secret", () -> UUID.randomUUID().toString());
+    registry.add("app.payments.razorpay.webhook-secret", () -> WEBHOOK_SECRET);
   }
 }

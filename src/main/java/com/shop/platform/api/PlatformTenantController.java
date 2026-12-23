@@ -29,10 +29,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 class PlatformTenantController {
 
+  /** The platform's own subdomains; a shop with such a name could never be reached. */
+  private static final String PLATFORM_HOSTS = "(?!(www|api|auth|media|admin|live|static)$).*";
+
   private final TenantAdminService shops;
 
   record CreateShop(
-      @NotBlank @Size(max = 60) @Pattern(regexp = "[a-z0-9]([a-z0-9-]*[a-z0-9])?", message = "use a-z, 0-9 and -") String slug,
+      @NotBlank @Size(max = 60) @Pattern(regexp = "[a-z0-9]([a-z0-9-]*[a-z0-9])?", message = "use a-z, 0-9 and -")
+      @Pattern(regexp = PLATFORM_HOSTS, message = "this name is reserved") String slug,
       @NotBlank @Size(max = 120) String name,
       @NotNull @Pattern(regexp = "BASIC|PRO|ENTERPRISE") String plan) {}
 

@@ -24,11 +24,12 @@ CANCELLED | EXPIRED | REFUNDED`.
 | GET /api/me ; POST /api/me/join (204) | `{customerId, email, roles}` |
 | GET /api/cart | `{version, lines:[{variantId, productId, productSlug, productName, label, imageUrl, unitPrice, mrp, quantity, lineTotal, stock, sellable}], subtotal, itemCount}` |
 | POST /api/cart/items `{variantId, quantity}` ; PATCH /api/cart/items/{variantId} `{quantity, version}` ; DELETE | cart |
-| GET /api/wishlist | `[{variantId, productId, productSlug, productName, label, imageUrl, price, mrp, stock, addedAt}]` |
+| GET /api/wishlist | `[{variantId, productId, productSlug, productName, label, imageUrl, price, mrp, stock, sellable, addedAt}]` |
 | PUT /api/wishlist/{variantId} ; DELETE (204) ; POST /api/wishlist/{variantId}/move-to-cart | wishlist / - / cart |
 | POST /api/orders/checkout `{shippingAddress:{fullName, phone, line1, line2, city, state, pincode}}`, header Idempotency-Key | 201 order |
 | GET /api/orders?before=&beforeId=&limit= | `[order]`, newest first |
-| GET /api/orders/{id} ; POST /api/orders/{id}/cancel | `{id, status, total, currency, lines:[{variantId, productName, variantLabel, unitPrice, quantity}], shippingAddress, createdAt}` |
+| GET /api/orders/{id} ; POST /api/orders/{id}/cancel | `{id, status, paymentMethod, total, currency, lines:[{variantId, productName, variantLabel, unitPrice, quantity}], shippingAddress, createdAt}` |
+| GET /api/payments/methods | `["COD","RAZORPAY"]`, only what this shop can take |
 | POST /api/payments/{orderId}/start `{method: COD\|RAZORPAY}` | `{paymentId, method, gatewayRef, clientSecret, publicKey, amountMinor, currency}` |
 | GET /api/notifications ; POST /api/notifications/{id}/read (204) | page of `{id, title, link, read, createdAt}` |
 
@@ -45,7 +46,12 @@ CANCELLED | EXPIRED | REFUNDED`.
 | POST /api/admin/media/upload-url `{productId, fileName, contentType, size}` | `{url, headers, key}` |
 | POST /api/admin/media/confirm `{productId, key, optionValueId?}` | `{id, url}` |
 | GET /api/admin/orders?status=&page= ; GET /{id} ; PATCH /{id}/status `{status}` | orders with customerEmail |
-| GET /api/admin/summary | `{ordersToday, revenueToday, pendingOrders, lowStockVariants, revenueByDay:[{date, revenue, orders}]}` |
+| GET /api/admin/summary | `{ordersToday, revenueToday, pendingOrders, lowStockVariants, revenueByDay:[{date, revenue, orders}]}`, last 14 days, oldest first |
+
+Cash on delivery: the order becomes `PAID` (confirmed, `paymentMethod: "COD"`) at once, the money is recorded on
+`DELIVERED`. Show it as "Confirmed, pay on delivery".
+
+Webhook: `POST /api/payments/webhooks/{shopSlug}/razorpay` with `X-Razorpay-Signature`; answers 204.
 
 ## Platform admin (PLATFORM_ADMIN)
 GET /api/platform/tenants, POST `{slug, name, plan}`, PATCH /{id}/status `{active}`, GET /api/platform/summary

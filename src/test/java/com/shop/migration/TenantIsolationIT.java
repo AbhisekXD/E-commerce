@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shop.support.AbstractIntegrationTest;
+import com.shop.support.ShopFixtures;
 import com.shop.support.TestDatabase;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -180,29 +181,33 @@ class TenantIsolationIT extends AbstractIntegrationTest {
     long otherProductA = newProduct(shopA, "mug");
     long productB = newProduct(shopB, "t-shirt");
     long variantB = newVariant(shopB, productB, "TS-1", "499", null, "1");
+    long orderA = ShopFixtures.orders(shopA, 1).getFirst();
+    long orderB = ShopFixtures.orders(shopB, 1).getFirst();
     String stock = "INSERT INTO inventory (tenant_id, product_id, variant_id, available) VALUES (?, ?, ?, ?)";
     String hold = "INSERT INTO stock_reservations (tenant_id, order_id, variant_id, quantity, status, expires_at) "
-        + "VALUES (?, 1, ?, 1, 'HELD', now())";
+        + "VALUES (?, ?, ?, 1, 'HELD', now())";
     String image = "INSERT INTO media (tenant_id, product_id, object_key, content_type, size_bytes) "
         + "VALUES (?, ?, 'tenants/' || ?::text || '/a.jpg', 'image/jpeg', 1)";
 
     actAs(shopA);
     app.update(stock, shopA, productA, variantA, 5);
-    app.update(hold, shopA, variantA);
+    app.update(hold, shopA, orderA, variantA);
     app.update(image, shopA, productA, shopA);
-    assertRejected(FK_VIOLATION, () -> app.update(hold, shopA, variantB));
+    assertRejected(FK_VIOLATION, () -> app.update(hold, shopA, orderA, variantB));
+    assertRejected(FK_VIOLATION, () -> app.update(hold, shopA, orderB, secondVariantA));
     assertRejected(FK_VIOLATION, () -> app.update(image, shopA, productB, shopA + "/b"));
     assertRejected(CHECK_VIOLATION, () -> app.update(image, shopA, productA, shopB));
     assertRejected(FK_VIOLATION, () -> app.update(stock, shopA, otherProductA, secondVariantA, 5));
     assertRejected(CHECK_VIOLATION, () -> app.update("UPDATE inventory SET available = -1"));
-    assertRejected(UNIQUE_VIOLATION, () -> app.update(hold, shopA, variantA));
+    assertRejected(UNIQUE_VIOLATION, () -> app.update(hold, shopA, orderA, variantA));
 
     actAs(shopB);
     for (String table : List.of("inventory", "stock_reservations", "media")) {
       assertThat(app.queryForObject("SELECT count(*) FROM " + table, Integer.class)).as(table).isZero();
     }
+    assertThat(app.queryForList("SELECT id FROM orders", Long.class)).containsExactly(orderB);
     assertThat(app.update("UPDATE inventory SET available = 0")).isZero();
-    assertRejected(RLS_VIOLATION, () -> app.update(hold, shopA, variantA));
+    assertRejected(RLS_VIOLATION, () -> app.update(hold, shopA, orderA, variantA));
   }
 
   @Test

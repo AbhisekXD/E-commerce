@@ -91,7 +91,7 @@ management:
 
 app:
   inventory:
-    hold: PT15M
+    hold: PT15M # an order not paid within this time expires
     expiry-interval: PT1M
     reconcile-interval: PT5M
     jobs-initial-delay: PT15S
@@ -126,6 +126,17 @@ app:
   bloom:
     # Per shop. 100,000 entries at 0.1 % take about 180 KB in Redis.
     product-slugs: { expected-insertions: 100000, false-positive-rate: 0.001 }
+  orders:
+    reporting-zone: Asia/Kolkata
+  payments:
+    cash-on-delivery: true
+    razorpay:
+      base-url: https://api.razorpay.com
+      # Online payment is offered only when all three are set. A shop with its own Razorpay account
+      # overrides them under app.payments.razorpay.shops.{slug}.
+      key-id: ${RAZORPAY_KEY_ID:}
+      key-secret: ${RAZORPAY_KEY_SECRET:}
+      webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
 
 springdoc:
   default-produces-media-type: application/json

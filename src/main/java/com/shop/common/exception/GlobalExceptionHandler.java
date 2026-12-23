@@ -5,6 +5,7 @@ import com.shop.common.util.StringUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Clock;
+import java.util.List;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,6 +19,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.validation.method.ParameterErrors;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -61,11 +65,17 @@ public class GlobalExceptionHandler {
       return unknown(ex, req); // our own response is invalid: a server bug, not a client error
     }
     return build(ErrorCode.VALIDATION_FAILED, null, req, b -> ex.getParameterValidationResults()
-        .forEach(result -> result.getResolvableErrors().forEach(error -> b.fieldError(
-            new ErrorResponse.FieldError(
-                result.getMethodParameter().getParameterName(),
-                error.getDefaultMessage(),
-                result.getArgument())))));
+        .forEach(result -> fieldErrors(result).forEach(b::fieldError)));
+  }
+
+  /** A request body next to a constrained header also arrives here; its errors name the body's fields. */
+  private static List<ErrorResponse.FieldError> fieldErrors(ParameterValidationResult result) {
+    if (result instanceof ParameterErrors body) {
+      return body.getFieldErrors().stream()
+          .map(f -> new ErrorResponse.FieldError(f.getField(), f.getDefaultMessage(), f.getRejectedValue())).toList();
+    }
+    return result.getResolvableErrors().stream().map(e -> new ErrorResponse.FieldError(
+        result.getMethodParameter().getParameterName(), e.getDefaultMessage(), result.getArgument())).toList();
   }
 
   /** ServletRequestBindingException covers missing parameters, headers, cookies and path variables. */
@@ -105,6 +115,15 @@ public class GlobalExceptionHandler {
   ResponseEntity<ErrorResponse> locking(Exception ex, HttpServletRequest req) {
     log.info("Lock conflict at {}: {}", req.getRequestURI(), ex.getClass().getSimpleName());
     return build(ErrorCode.CONCURRENT_MODIFICATION, null, req, NOTHING);
+  }
+
+  /** Usually an exhausted connection pool. A moment later there may be a free connection. */
+  @ExceptionHandler(CannotCreateTransactionException.class)
+  ResponseEntity<ErrorResponse> noConnection(CannotCreateTransactionException ex, HttpServletRequest req) {
+    log.warn("No database transaction at {}", req.getRequestURI(), ex);
+    var headers = new HttpHeaders();
+    headers.set(HttpHeaders.RETRY_AFTER, "1");
+    return build(ErrorCode.SERVICE_UNAVAILABLE, null, req, NOTHING, headers);
   }
 
   /** Unique or check constraint. The database message names columns, so it is logged and not returned. */

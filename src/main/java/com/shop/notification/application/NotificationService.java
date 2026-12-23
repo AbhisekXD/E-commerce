@@ -27,7 +27,8 @@ public class NotificationService {
 
   /**
    * PENDING_PAYMENT is missing on purpose: the customer is on the payment page at that moment. PAID
-   * covers a captured payment, so PaymentCapturedEvent needs no message of its own.
+   * also means "confirmed, pay on delivery", so its title says nothing about money. It covers a
+   * captured payment too, so PaymentCapturedEvent needs no message of its own.
    */
   private static final Map<String, String> ORDER_TITLES = Map.of(
       "PAID", "Order #%d is confirmed",
@@ -58,8 +59,12 @@ public class NotificationService {
         // Orders and payments are separate topics, so the order may still be on its way: retry then.
         Owner owner = owners.find(p.orderId()).orElseThrow(
             () -> new IllegalStateException("Order " + p.orderId() + " is not known yet"));
-        notify(owner, "payment:" + p.paymentId() + ":FAILED",
-            "Payment for order #%d did not go through".formatted(p.orderId()), p.orderId());
+        // Attempts share one payment, so the buyer hears about the first decline only.
+        boolean mismatch = "AMOUNT_MISMATCH".equals(p.reason());
+        String title = mismatch ? "The amount paid for order #%d does not match its total"
+            : "A payment attempt for order #%d was declined. You can still try again";
+        notify(owner, "payment:" + p.paymentId() + (mismatch ? ":MISMATCH" : ":DECLINED"),
+            title.formatted(p.orderId()), p.orderId());
       }
       default -> { /* nothing to tell */ }
     }

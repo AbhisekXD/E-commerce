@@ -73,7 +73,7 @@ class NotificationIT extends AbstractIntegrationTest {
         .andExpect(jsonPath("$.data.items[1].title").value("Order #88 is confirmed"))
         .andReturn().getResponse().getContentAsString();
     mvc.perform(get(URL).param("size", "2").param("page", "1").with(shop.here()).with(buyer))
-        .andExpect(jsonPath("$.data.items[0].title").value("Payment for order #88 did not go through"));
+        .andExpect(jsonPath("$.data.items[0].title").value("A payment attempt for order #88 was declined. You can still try again"));
 
     int id = JsonPath.read(body, "$.data.items[0].id");
     for (int i = 0; i < 2; i++) {
@@ -87,6 +87,16 @@ class NotificationIT extends AbstractIntegrationTest {
       rs.next();
       assertThat(rs.getInt(1)).isEqualTo(3);
     }
+  }
+
+  @Test
+  void repeatedDeclinesAreToldOnceButAWrongAmountIsToldToo() throws Exception {
+    handle(order(90, "PENDING_PAYMENT"));
+    handle(new PaymentFailedEvent(90L, 7L, "card declined"));
+    handle(new PaymentFailedEvent(90L, 7L, null));
+    handle(new PaymentFailedEvent(90L, 7L, "AMOUNT_MISMATCH"));
+    mvc.perform(get(URL).with(shop.here()).with(buyer)).andExpect(jsonPath("$.data.totalItems").value(2))
+        .andExpect(jsonPath("$.data.items[0].title").value("The amount paid for order #90 does not match its total"));
   }
 
   @Test

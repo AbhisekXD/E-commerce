@@ -235,7 +235,7 @@ class EventFlowIT extends AbstractMessagingTest {
 
     soon().untilAsserted(() -> mvc.perform(get("/api/notifications").with(shop.here())
             .with(TestShops.user(shop, subject, "CUSTOMER")))
-        .andExpect(jsonPath("$.data.items[0].title").value("Payment for order #" + order + " did not go through")));
+        .andExpect(jsonPath("$.data.items[0].title").value("A payment attempt for order #" + order + " was declined. You can still try again")));
     mvc.perform(post("/api/platform/dlt/shop.payments.v1/replay").with(admin))
         .andExpect(jsonPath("$.data.messages").value(0));
     mvc.perform(post("/api/platform/dlt/unknown/replay").with(admin)).andExpect(status().isNotFound());
