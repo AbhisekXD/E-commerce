@@ -82,7 +82,9 @@ export function OrderView({ initial, shopName, visit }: { initial: Order; shopNa
           </ul>
           <p className="num mt-4 flex justify-between text-lg font-semibold"><span>Total</span><span>{money(order.total)}</span></p>
         </section>
-        <div className="space-y-10">
+        {/* An unpaid order needs one thing from the buyer, so on a phone that comes before the item list. */}
+        <div className={cx("space-y-10", pending && !confirming && "max-lg:order-first")}>
+          {pending && !confirming && <PayPanel order={order} shopName={shopName} onOutcome={(o) => { setOutcome(o); void qc.invalidateQueries({ queryKey: ["orders"] }); }} />}
           {order.shippingAddress && (
             <section aria-labelledby="deliver-to">
               <h2 id="deliver-to" className="text-xl">Deliver to</h2>
@@ -93,7 +95,6 @@ export function OrderView({ initial, shopName, visit }: { initial: Order; shopNa
               </address>
             </section>
           )}
-          {pending && !confirming && <PayPanel order={order} shopName={shopName} onOutcome={(o) => { setOutcome(o); void qc.invalidateQueries({ queryKey: ["orders"] }); }} />}
           {pending && !confirming && <Button tone="danger" onClick={() => setAsking(true)}>Cancel order</Button>}
         </div>
       </div>
