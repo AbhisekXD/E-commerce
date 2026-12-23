@@ -14,6 +14,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataAccessException;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /** Keeps the slug filter and the product page cache in step with the catalog. */
 @Component
@@ -38,6 +39,16 @@ class ProductChangeListeners {
       slugs.add(List.of(event.slug()));
     } catch (DataAccessException e) {
       log.warn("Slug filter not updated yet, the event will do it: {}", e.getMessage());
+    }
+  }
+
+  /** At once, so sellers see their own change; the event evicts again in case a reader raced with the commit. */
+  @TransactionalEventListener
+  void afterCommit(ProductChangedEvent event) {
+    try {
+      cache.evict(CacheNames.PRODUCT_PAGE, event.slug());
+    } catch (DataAccessException e) {
+      log.warn("Product page not evicted yet, the event will do it: {}", e.getMessage());
     }
   }
 

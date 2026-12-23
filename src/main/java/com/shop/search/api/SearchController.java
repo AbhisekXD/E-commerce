@@ -1,6 +1,6 @@
 package com.shop.search.api;
 
-import com.shop.catalog.application.port.ProductCardPort.ProductCard;
+import com.shop.catalog.application.ProductCard;
 import com.shop.common.response.ApiResponse;
 import com.shop.common.response.PageResponse;
 import com.shop.common.util.PageUtils;

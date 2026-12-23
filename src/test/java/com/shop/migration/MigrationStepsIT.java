@@ -43,7 +43,13 @@ class MigrationStepsIT {
       assertThat(tables(db)).hasSize(9).contains("customers").contains(CATALOG);
       assertThat(db.queryForObject("SELECT name FROM tenants WHERE slug = 'kept'", String.class)).isEqualTo("Kept");
 
-      migrateTo(pg, "5?"); // inventory and media, checked by their own modules' tests
+      assertThat(migrateTo(pg, "4")).isEqualTo(1);
+      assertThat(tables(db)).hasSize(12).contains("inventory", "stock_reservations", "stock_adjustments");
+
+      assertThat(migrateTo(pg, "5")).isEqualTo(1);
+      assertThat(tables(db)).hasSize(13).contains("media");
+      assertThat(db.queryForObject("SELECT name FROM tenants WHERE slug = 'kept'", String.class)).isEqualTo("Kept");
+
       assertThat(tables(db)).doesNotContain(EVENTS).doesNotContain(NOTIFICATIONS);
       assertThat(migrateTo(pg, "6")).isEqualTo(1);
       assertThat(tables(db)).contains(EVENTS).doesNotContain(NOTIFICATIONS);

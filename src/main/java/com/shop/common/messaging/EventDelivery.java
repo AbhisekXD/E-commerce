@@ -28,7 +28,7 @@ public class EventDelivery {
 
   public void deliver(String group, ConsumerRecord<String, String> message, Consumer<DomainEvent> handler) {
     UUID eventId = UUID.fromString(header(message, EventHeaders.EVENT_ID));
-    var tenant = new TenantId(UUID.fromString(header(message, EventHeaders.TENANT_ID)));
+    TenantId tenant = tenantOf(message);
     DomainEvent event = reader.read(message.value());
     TenantContext.runAs(tenant, () -> tx.executeWithoutResult(status -> {
       if (processed.firstTime(group, eventId)) {
@@ -37,6 +37,19 @@ public class EventDelivery {
         log.debug("{} already handled event {}", group, eventId);
       }
     }));
+  }
+
+  /**
+   * For slow work that must not hold a transaction open and that recognises by itself when it is
+   * already done. A repeated message reaches the handler again.
+   */
+  public void deliverRepeatable(ConsumerRecord<String, String> message, Consumer<DomainEvent> handler) {
+    DomainEvent event = reader.read(message.value());
+    TenantContext.runAs(tenantOf(message), () -> handler.accept(event));
+  }
+
+  private static TenantId tenantOf(ConsumerRecord<String, String> message) {
+    return new TenantId(UUID.fromString(header(message, EventHeaders.TENANT_ID)));
   }
 
   private static String header(ConsumerRecord<String, String> message, String name) {

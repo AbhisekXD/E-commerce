@@ -19,7 +19,12 @@ import com.shop.common.event.PaymentFailedEvent;
 import com.shop.common.event.ProductChangedEvent;
 import com.shop.common.event.StockStatusChangedEvent;
 import com.shop.common.tenant.TenantContext;
-import com.shop.platform.application.SlugFilterWarmUp;
+import com.shop.catalog.application.CategoryService;
+import com.shop.catalog.application.ProductAdminService;
+import com.shop.catalog.application.ProductCommands.CreateProduct;
+import com.shop.catalog.application.ProductCommands.UpdateProduct;
+import com.shop.catalog.application.ProductCommands.Variant;
+import com.shop.catalog.application.SlugFilterWarmUp;
 import com.shop.support.AbstractMessagingTest;
 import com.shop.support.TestCustomers;
 import com.shop.support.TestDatabase;
@@ -49,6 +54,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 class EventFlowIT extends AbstractMessagingTest {
 
   @Autowired MockMvc mvc;
+  @Autowired ProductAdminService products;
+  @Autowired CategoryService categories;
   @Autowired EventPublisher publisher;
   @Autowired TransactionTemplate tx;
   @Autowired ElasticsearchClient elastic;
@@ -73,9 +80,20 @@ class EventFlowIT extends AbstractMessagingTest {
     TenantContext.runAs(where.id(), () -> tx.executeWithoutResult(s -> List.of(events).forEach(publisher::publish)));
   }
 
-  private static ProductChangedEvent product(long id, String name, String price, boolean active, long version) {
-    return new ProductChangedEvent(id, "p-" + id, name, 7L, "T-shirts", active, new BigDecimal(price),
-        new BigDecimal(price), "Soft combed cotton", null, version);
+  private static ProductChangedEvent product(long id, String name, long version) {
+    return new ProductChangedEvent(id, "p-" + id, name, null, null, true, BigDecimal.ONE, BigDecimal.ONE,
+        "Soft combed cotton", null, version);
+  }
+
+  private long create(TestShop where, String slug, String name, Long category, String price) {
+    var variants = List.of(new Variant(slug, new BigDecimal(price), null, null, 50));
+    return TenantContext.callAs(where.id(), () ->
+        products.create(new CreateProduct(slug, name, category, null, variants, "Soft combed cotton", null))).id();
+  }
+
+  private String indexedName(long productId) throws Exception {
+    return elastic.get(g -> g.index("products").id(shop.id() + ":" + productId), java.util.Map.class).source()
+        .get("name").toString();
   }
 
   private List<String> search(TestShop where, String query) throws Exception {
@@ -103,29 +121,36 @@ class EventFlowIT extends AbstractMessagingTest {
   @Test
   void productsBecomeSearchableInTheirOwnShopOnly() throws Exception {
     TestShop other = TestShops.create();
-    publish(shop, product(1, "Classic round-neck tee", "499.00", true, 1),
-        product(2, "Denim jacket", "2499.00", true, 1), product(3, "Hidden tee", "1.00", false, 1));
-    publish(other, product(1, "Classic mug", "299.00", true, 1));
+    long shirts = TenantContext.callAs(shop.id(), () -> categories.create("T-shirts")).id();
+    create(shop, "tee", "Classic round-neck tee", shirts, "499.00");
+    create(shop, "jacket", "Denim jacket", null, "2499.00");
+    long hidden = create(shop, "hidden", "Classic hidden tee", shirts, "1.00");
+    TenantContext.runAs(shop.id(), () -> products.update(hidden,
+        new UpdateProduct(null, null, false, null, null, products.get(hidden).version())));
+    create(other, "mug", "Classic mug", null, "299.00");
 
     soon().untilAsserted(() -> assertThat(search(shop, "classic")).containsExactly("Classic round-neck tee"));
     soon().untilAsserted(() -> assertThat(search(shop, "")).containsExactly("Denim jacket", "Classic round-neck tee"));
     assertThat(search(shop, "clasic")).as("typo").containsExactly("Classic round-neck tee");
     assertThat(search(shop, "round ne")).as("still typing").containsExactly("Classic round-neck tee");
     assertThat(search(shop, "mug")).isEmpty();
-    mvc.perform(get("/api/search").param("category", "8").with(shop.here()))
-        .andExpect(jsonPath("$.data.totalItems").value(0));
-    mvc.perform(get("/api/search").param("q", "jacket").param("category", "7").with(shop.here()))
-        .andExpect(jsonPath("$.data.items[0].minPrice").value(2499.0))
-        .andExpect(jsonPath("$.data.items[0].slug").value("p-2"));
+    mvc.perform(get("/api/search").param("q", "cotton").param("category", String.valueOf(shirts)).with(shop.here()))
+        .andExpect(jsonPath("$.data.totalItems").value(1))
+        .andExpect(jsonPath("$.data.items[0].slug").value("tee"))
+        .andExpect(jsonPath("$.data.items[0].minPrice").value(499.0))
+        .andExpect(jsonPath("$.data.items[0].stock").value("IN_STOCK"));
   }
 
   @Test
   void anOlderVersionNeverReplacesANewerOne() throws Exception {
-    publish(shop, product(1, "Newest name", "499.00", true, 5));
-    soon().untilAsserted(() -> assertThat(search(shop, "")).containsExactly("Newest name"));
-    publish(shop, product(1, "Outdated name", "499.00", true, 4));
+    publish(shop, product(1, "Newest name", 5));
+    soon().until(() -> handled("search-indexer") == 1);
+    publish(shop, product(1, "Outdated name", 4));
     soon().until(() -> handled("search-indexer") == 2);
-    assertThat(search(shop, "")).containsExactly("Newest name");
+    assertThat(indexedName(1)).isEqualTo("Newest name");
+    publish(shop, product(1, "Even newer", 6));
+    soon().until(() -> handled("search-indexer") == 3);
+    assertThat(indexedName(1)).isEqualTo("Even newer");
   }
 
   @Test
@@ -138,7 +163,7 @@ class EventFlowIT extends AbstractMessagingTest {
     soon().until(() -> TenantContext.callAs(shop.id(), slugs::isReady));
     TenantContext.runAs(shop.id(), () -> assertThat(slugs.mightContain("p-9")).isFalse());
 
-    publish(shop, product(9, "Tee", "499.00", true, 1));
+    publish(shop, product(9, "Tee", 1));
 
     TenantContext.runAs(shop.id(), () -> assertThat(slugs.mightContain("p-9")).as("at once").isTrue());
     soon().until(() -> handled("bloom-updater") == 1 && handled("cache-invalidator") == 1);

@@ -97,11 +97,10 @@ class ElasticProductIndex implements ProductIndex {
   public Hits search(String text, Long categoryId, int offset, int limit) {
     try {
       var response = elastic.search(request(text, categoryId, offset, limit), ProductDocument.class);
-      var items = response.hits().hits().stream().map(h -> h.source()).filter(Objects::nonNull)
-          .map(d -> new Hit(d.productId(), d.slug(), d.name(), d.categoryId(), d.minPrice(), d.maxPrice(), d.imageUrl()))
-          .toList();
+      var ids = response.hits().hits().stream().map(h -> h.source()).filter(Objects::nonNull)
+          .map(ProductDocument::productId).toList();
       var total = response.hits().total();
-      return new Hits(items, total == null ? items.size() : total.value());
+      return new Hits(ids, total == null ? ids.size() : total.value());
     } catch (IOException | ElasticsearchException e) {
       throw new SearchUnavailableException(e);
     }
