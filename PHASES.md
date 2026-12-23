@@ -6,7 +6,7 @@ Status: TODO, WIP, DONE (all gates green), PARTIAL (what is missing is listed un
 | Phase | Tasks | Status | Tests | Verification |
 | --- | --- | --- | --- | --- |
 | 1. Foundation | skeleton, common module, V1-V3 with RLS, local profile, Testcontainers base | DONE | 87 unit, 13 integration, 0 failures | `./mvnw verify` BUILD SUCCESS, coverage gate met. Compose DB: no tables before; V1-V3 after, RLS enabled and forced on all 7 tenant tables |
-| 2. Tenancy and identity | tenant filter, tenant-aware transactions, resource server, customers | TODO | | |
+| 2. Tenancy and identity | tenant filter, tenant-aware transactions, resource server, customers, shop onboarding | DONE | 101 unit, 28 integration in total, 0 failures | `./mvnw verify` BUILD SUCCESS, coverage gate met |
 | 3. Catalog, inventory, media | product and variants API, stock locking, MinIO uploads | TODO | | |
 | 4. Events | outbox, Kafka relay and consumers, Mongo, Elasticsearch, cache, Bloom | TODO | | |
 | 5. Selling | cart, wishlist, stock gate, checkout, orders, payments, webhooks | TODO | | |

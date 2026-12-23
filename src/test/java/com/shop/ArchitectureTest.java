@@ -32,6 +32,11 @@ class ArchitectureTest {
           "com.shop.payment..", "com.shop.notification..", "com.shop.media..", "com.shop.platform..")
       .allowEmptyShould(true);
 
+  /** PlatformDatabase bypasses Row-Level Security, so request code must never reach it. */
+  @ArchTest
+  static final ArchRule onlyPlatformCodeCrossesTenants = noClasses().that().resideOutsideOfPackage("com.shop.platform..")
+      .should().dependOnClassesThat().resideInAPackage("com.shop.platform..");
+
   @ArchTest
   static final ArchRule noFieldInjection = noFields().should().beAnnotatedWith(Autowired.class)
       .allowEmptyShould(true);

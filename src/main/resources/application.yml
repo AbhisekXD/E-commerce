@@ -47,8 +47,23 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
   endpoint:
     health:
       probes:
         enabled: true
+
+app:
+  tenancy:
+    platform-domain: ${PLATFORM_DOMAIN:localhost}
+    # Shared with the Next.js server. X-Tenant-Id is ignored without it.
+    internal-token: ${INTERNAL_API_TOKEN:}
+  platform:
+    datasource:
+      username: shop_platform
+      password: ${DB_PLATFORM_PASSWORD}
+  keycloak:
+    base-url: ${KEYCLOAK_URL:http://localhost:8180}
+    realm: shop
+    client-id: shop-admin-cli
+    client-secret: ${SHOP_ADMIN_CLIENT_SECRET:}

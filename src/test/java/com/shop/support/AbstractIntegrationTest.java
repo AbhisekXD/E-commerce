@@ -1,5 +1,6 @@
 package com.shop.support;
 
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -15,7 +16,10 @@ import org.springframework.test.context.DynamicPropertySource;
  * for the wrong reason.
  */
 @SpringBootTest
+@AutoConfigureMockMvc
 public abstract class AbstractIntegrationTest {
+
+  protected static final String INTERNAL_TOKEN = java.util.UUID.randomUUID().toString();
 
   @DynamicPropertySource
   static void infrastructure(DynamicPropertyRegistry registry) {
@@ -24,6 +28,7 @@ public abstract class AbstractIntegrationTest {
     registry.add("DB_PASSWORD", () -> TestDatabase.OWNER_PASSWORD);
     registry.add("DB_APP_PASSWORD", () -> TestDatabase.APP_PASSWORD);
     registry.add("DB_PLATFORM_PASSWORD", () -> TestDatabase.PLATFORM_PASSWORD);
+    registry.add("INTERNAL_API_TOKEN", () -> INTERNAL_TOKEN);
     // Keys are fetched on first use, so no identity provider is needed to start the context.
     registry.add(
         "spring.security.oauth2.resourceserver.jwt.jwk-set-uri", () -> "http://localhost:1/certs");
