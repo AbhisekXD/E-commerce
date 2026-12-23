@@ -38,7 +38,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
         </nav>
       )}
       {list.items.length > 0
-        ? <ProductGrid products={list.items} eager={4} />
+        ? <ProductGrid products={list.items} eager={4} heading="h2" />
         : <Empty title="Nothing matches">Check the spelling, try a more general word{category ? ", or look in all categories" : ", or pick a category above"}.</Empty>}
       <Pager page={list.page} totalPages={list.totalPages} href={(n) => href(category?.id, n)} />
     </>

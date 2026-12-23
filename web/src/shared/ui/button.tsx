@@ -1,19 +1,7 @@
+"use client";
 import type { ButtonHTMLAttributes } from "react";
 import { LoaderCircle } from "lucide-react";
-import { cx } from "../lib/cx";
-
-export type ButtonTone = "primary" | "secondary" | "quiet" | "danger";
-const tones: Record<ButtonTone, string> = {
-  primary: "bg-brand text-white hover:bg-brand-deep",
-  secondary: "border border-field bg-white text-ink hover:border-ink hover:bg-plate",
-  quiet: "text-ink hover:bg-plate",
-  danger: "border border-danger bg-white text-danger hover:bg-danger-wash",
-};
-
-export const buttonClass = (tone: ButtonTone = "primary", className?: string) => cx(
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-sm px-5 py-2 text-base font-semibold whitespace-nowrap",
-  "transition-colors duration-150 active:translate-y-px disabled:opacity-50 aria-disabled:opacity-50",
-  tones[tone], className);
+import { buttonClass, type ButtonTone } from "./button-class";
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> { tone?: ButtonTone; busy?: boolean }
 

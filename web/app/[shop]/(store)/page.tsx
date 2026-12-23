@@ -5,6 +5,8 @@ import { shopTagline } from "@/shared/lib/theme";
 import { buttonClass, Empty, Plate, Price } from "@/shared/ui";
 
 export const revalidate = 60;
+/** Nothing is built ahead; the page is made on its first visit and then kept per shop. Only cached pages may say this. */
+export const generateStaticParams = () => [];
 const SIZE = 13;
 
 export default async function Home({ params }: { params: Promise<{ shop: string }> }) {

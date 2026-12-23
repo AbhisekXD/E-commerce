@@ -6,10 +6,9 @@ import { ApiError, errorText } from "@/shared/api/errors";
 import { http } from "@/shared/api/http";
 import type { Plan, PlatformShop } from "@/shared/api/types";
 import { slugify } from "@/shared/lib/url";
+import { plans } from "./plans";
 import { Button, ConfirmDialog, Dialog, Notice, SelectField, TextField, toast } from "@/shared/ui";
 
-const plans: Record<Plan, string> = { BASIC: "Basic", PRO: "Pro", ENTERPRISE: "Enterprise" };
-export const planLabel = (p: Plan) => plans[p];
 
 export function CreateShop() {
   const router = useRouter();

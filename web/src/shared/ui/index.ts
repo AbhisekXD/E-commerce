@@ -1,3 +1,4 @@
+export * from "./button-class";
 export * from "./button";
 export * from "./dialog";
 export * from "./feedback";

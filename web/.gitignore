@@ -3,3 +3,5 @@ coverage/
 test-results/
 playwright-report/
 next-env.d.ts
+build.out
+e2e.out

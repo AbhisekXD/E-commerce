@@ -31,7 +31,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         {list.totalItems > 1 && <SortMenu value={sort} />}
       </div>
       {list.items.length > 0
-        ? <ProductGrid products={list.items} eager={4} />
+        ? <ProductGrid products={list.items} eager={4} heading="h2" />
         : <Empty title="Nothing in this category yet">New products are added here as they arrive.</Empty>}
       <Pager page={list.page} totalPages={list.totalPages} href={(p) => `/c/${category.id}${query({ sort: sort === "newest" ? undefined : sort, page: p > 1 ? p : undefined })}`} />
     </>

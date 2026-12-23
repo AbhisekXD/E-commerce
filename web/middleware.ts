@@ -46,9 +46,11 @@ export async function middleware(req: NextRequest) {
 
   const signedIn = req.cookies.getAll().some((c) => SESSION_COOKIES.some((n) => c.name === n || c.name === `${n}.0`));
   if (PROTECTED.test(pathname) && !signedIn) {
-    // A relative Location keeps the visitor on the host they used.
-    const next = encodeURIComponent(pathname + search);
-    return secured(new NextResponse(null, { status: 307, headers: { Location: `/login?next=${next}` } }), req);
+    // Next.js knows only its own address, so the visitor's host is put back.
+    const proto = req.headers.get("x-forwarded-proto")?.split(",")[0] ?? "http";
+    const login = new URL("/login", `${proto}://${req.headers.get("host") ?? req.nextUrl.host}`);
+    login.searchParams.set("next", pathname + search);
+    return secured(NextResponse.redirect(login), req);
   }
   if (GLOBAL.test(pathname)) return secured(NextResponse.next(), req);
 

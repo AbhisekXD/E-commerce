@@ -1,3 +1,9 @@
+import dns from "node:dns";
+
+// Browsers know that *.localhost is this machine. Node on Windows does not.
+const lookup = dns.promises.lookup;
+dns.promises.lookup = ((host: string, options: object) => lookup(host.endsWith(".localhost") ? "127.0.0.1" : host, options as { all: true })) as typeof lookup;
+
 /** Made-up values for the test run only. They open nothing outside it. */
 const testSecret = "e2e-only-not-a-secret-".repeat(2);
 export const testEnv = {

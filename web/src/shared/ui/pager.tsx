@@ -1,12 +1,12 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { number } from "../lib/format";
-import { buttonClass } from "./button";
+import { buttonClass } from "./button-class";
 
 /** Page numbers in URLs start at 1, in the API at 0. */
 export function Pager({ page, totalPages, href }: { page: number; totalPages: number; href: (page: number) => string }) {
   if (totalPages <= 1) return null;
-  const off = buttonClass("secondary", "pointer-events-none opacity-40");
+  const off = buttonClass("secondary", "pointer-events-none border-line text-muted");
   return (
     <nav aria-label="Pages" className="mt-10 flex flex-wrap items-center gap-4">
       {page > 0

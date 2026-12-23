@@ -2,7 +2,8 @@
 import { X } from "lucide-react";
 import { Dialog as Radix } from "radix-ui";
 import type { ReactNode } from "react";
-import { Button, type ButtonTone } from "./button";
+import { Button } from "./button";
+import type { ButtonTone } from "./button-class";
 
 interface Props { open: boolean; onOpenChange: (open: boolean) => void; title: string; description?: string; children: ReactNode }
 

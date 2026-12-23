@@ -50,8 +50,8 @@ test("the owner creates a product, adds a photo and sees it in the shop", async 
   await page.goto("/seller/products/new");
   await page.getByLabel("Name", { exact: true }).fill("Khadi shirt");
   await page.getByLabel("Category").selectOption("T-shirts");
-  await page.getByLabel("Price").fill("1450");
-  await page.getByLabel("Stock").fill("12");
+  await page.getByRole("textbox", { name: "Price" }).fill("1450");
+  await page.getByRole("textbox", { name: "Stock" }).fill("12");
   await page.getByRole("button", { name: "Create product" }).click();
   await expect(page.getByRole("heading", { name: "Photos" })).toBeVisible();
   const photo = await page.request.get("http://localhost:4010/media/tshirt-3f7a4d-0.webp");
@@ -64,7 +64,8 @@ test("the owner creates a product, adds a photo and sees it in the shop", async 
 test("roles open only their own pages", async ({ page, context }) => {
   await page.goto("/account/orders").catch(() => undefined); // the sign-in server does not exist in this run
   const res = await page.request.get("/seller", { maxRedirects: 0 });
-  expect([res.status(), res.headers().location]).toEqual([307, "/login?next=%2Fseller"]);
+  expect(res.status()).toBe(307);
+  expect(new URL(res.headers().location ?? "", "http://shop-a.localhost:3000").href).toBe("http://shop-a.localhost:3000/login?next=%2Fseller");
   await signInAs(context, "staff");
   await page.goto("/seller");
   await expect(page).toHaveURL(/\/seller\/orders/);

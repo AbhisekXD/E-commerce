@@ -7,9 +7,6 @@ import { shopBrand } from "@/shared/lib/theme";
 
 interface Props { params: Promise<{ shop: string }> }
 
-/** Nothing is built ahead; each page is made on its first visit and then kept per shop. */
-export const generateStaticParams = () => [];
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { shop } = await params;
   if (!z.uuid().safeParse(shop).success) return {};

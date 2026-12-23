@@ -19,7 +19,7 @@ export function RevenueChart({ days }: { days: SellerSummary["revenueByDay"] }) 
   return (
     <div className="mt-4">
       <p className="num min-h-7 text-sm" aria-hidden>
-        {shown ? <><span className="font-semibold">{money(shown.revenue)}</span> on {calendarDay(shown.date)}, {plural(shown.orders, "order")}</> : <span className="text-muted">Point at a bar for the day&apos;s figures</span>}
+        {shown ? <><span className="font-semibold">{money(shown.revenue)}</span> on {calendarDay(shown.date)}, {plural(shown.orders, "order")}</> : <span className="text-muted">Choose a bar for the day&apos;s figures</span>}
       </p>
       <div aria-hidden className="mt-2 grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-2">
         <div className="num relative h-56 text-right text-sm text-muted">
@@ -36,7 +36,7 @@ export function RevenueChart({ days }: { days: SellerSummary["revenueByDay"] }) 
           </div>
         </div>
         <div className="num col-start-2 mt-2 flex text-sm text-muted">
-          {days.map((d, i) => <span key={d.date} className="relative h-5 min-w-0 flex-1">{i % every === 0 && <span className="absolute left-0 whitespace-nowrap">{calendarDay(d.date)}</span>}</span>)}
+          {days.map((d, i) => <span key={d.date} className="relative h-5 min-w-0 flex-1">{i % every === 0 && <span className={`absolute left-0 whitespace-nowrap ${(i / every) % 2 === 1 ? "max-sm:hidden" : ""}`}>{calendarDay(d.date)}</span>}</span>)}
         </div>
       </div>
       <details className="mt-4">
