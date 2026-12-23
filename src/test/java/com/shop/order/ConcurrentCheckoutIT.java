@@ -6,6 +6,7 @@ import com.shop.support.AbstractIntegrationTest;
 import com.shop.support.BuyerClient;
 import com.shop.support.ShopFixtures;
 import com.shop.support.TestShops;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -40,14 +41,15 @@ class ConcurrentCheckoutIT extends AbstractIntegrationTest {
     try (var exec = Executors.newVirtualThreadPerTaskExecutor()) {
       var calls = buyers.stream().map(buyer -> exec.submit(() -> {
         start.await();
-        int status;
-        do { // a busy answer asks the client to try again with the same key
+        int status = buyer.checkout("sale").andReturn().getResponse().getStatus();
+        while (status == 503 || status == 429) { // busy: a client tries again with the same key
+          Thread.sleep(1_000);
           status = buyer.checkout("sale").andReturn().getResponse().getStatus();
-        } while (status == 503 || status == 429 || status == 409);
+        }
         return status;
       })).toList();
       start.countDown();
-      var statuses = new java.util.ArrayList<Integer>();
+      var statuses = new ArrayList<Integer>();
       for (var call : calls) {
         statuses.add(call.get());
       }

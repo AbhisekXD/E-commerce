@@ -26,6 +26,10 @@ spring:
         default_batch_fetch_size: 100
         query.in_clause_parameter_padding: true
         connection.provider_disables_autocommit: true
+  data:
+    redis:
+      connect-timeout: 500ms
+      timeout: 500ms
   flyway:
     enabled: true
     # Migrations run as the schema owner, which also creates the shop_app and shop_platform roles.
@@ -80,3 +84,19 @@ app:
       key-id: ${RAZORPAY_KEY_ID:}
       key-secret: ${RAZORPAY_KEY_SECRET:}
       webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+
+springdoc:
+  default-produces-media-type: application/json
+  swagger-ui:
+    path: /swagger-ui.html
+    oauth:
+      client-id: postman
+      use-pkce-with-authorization-code-grant: true
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+springdoc:
+  swagger-ui:
+    enabled: false
