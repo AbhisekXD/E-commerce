@@ -28,7 +28,9 @@ public final class TestDatabase {
     return new PostgreSQLContainer<>(IMAGE)
         .withDatabaseName("shop")
         .withUsername(OWNER)
-        .withPassword(OWNER_PASSWORD);
+        .withPassword(OWNER_PASSWORD)
+        // Spring keeps several application contexts open at once, each with a full connection pool.
+        .withCommand("postgres", "-c", "fsync=off", "-c", "max_connections=300");
   }
 
   public static String jdbcUrl() {

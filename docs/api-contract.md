@@ -57,6 +57,8 @@ Webhook: `POST /api/payments/webhooks/{shopSlug}/razorpay` with `X-Razorpay-Sign
 GET /api/platform/tenants, POST `{slug, name, plan}`, PATCH /{id}/status `{active}`, GET /api/platform/summary
 `{shops, activeShops, ordersToday, revenueToday}`
 
+POST /api/platform/dlt/{topic}/replay sends parked messages back to their topic once the cause is fixed: `{messages}`
+
 ## Live (shop-realtime, port 8090, SSE event `update`)
 `GET /live/products/{productId}?tenant={tenantId}`, `/live/me/orders`, `/live/me/notifications` (cookie `live_ticket`:
 HS256 JWT signed by the Next.js server, claims `sub`, `tenant`, `aud=shop-live`, 2 minutes).

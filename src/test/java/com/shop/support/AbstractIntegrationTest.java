@@ -8,6 +8,9 @@ import org.springframework.test.context.DynamicPropertySource;
 /**
  * Base for tests that need the whole application and real infrastructure.
  *
+ * <p>PostgreSQL, Redis and MongoDB are real. Kafka and Elasticsearch are switched off here, because they
+ * need a lot of memory; events stay in the outbox. Tests that need them extend {@link AbstractMessagingTest}.
+ *
  * <p>Containers are started once per JVM and shared by every subclass. To add a store, start it in
  * its own holder like {@link TestDatabase} and register its properties below.
  *
@@ -15,7 +18,13 @@ import org.springframework.test.context.DynamicPropertySource;
  * the container's superuser, which bypasses Row-Level Security and would make isolation tests pass
  * for the wrong reason.
  */
-@SpringBootTest
+// Properties here and not below, because dynamic ones could not be replaced by a subclass.
+@SpringBootTest(properties = {
+    "app.messaging.relay-enabled=false",
+    "spring.kafka.bootstrap-servers=localhost:1",
+    "spring.kafka.listener.auto-startup=false",
+    "spring.kafka.admin.auto-create=false",
+    "spring.elasticsearch.uris=http://localhost:1"})
 @AutoConfigureMockMvc
 public abstract class AbstractIntegrationTest {
 
@@ -31,6 +40,7 @@ public abstract class AbstractIntegrationTest {
     registry.add("INTERNAL_API_TOKEN", () -> INTERNAL_TOKEN);
     registry.add("spring.data.redis.host", TestRedis::host);
     registry.add("spring.data.redis.port", TestRedis::port);
+    registry.add("spring.data.mongodb.uri", TestMongo::uri);
     registry.add("spring.data.redis.timeout", () -> "5s"); // many test threads share a busy machine
     registry.add("S3_ENDPOINT", TestStorage::endpoint);
     registry.add("MEDIA_CDN_URL", () -> TestStorage.endpoint() + "/" + TestStorage.BUCKET);

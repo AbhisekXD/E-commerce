@@ -1,6 +1,7 @@
 package com.shop.media;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -14,10 +15,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.shop.catalog.application.AdminProduct;
 import com.shop.catalog.application.ProductAdminService;
-import com.shop.common.tenant.TenantContext;
 import com.shop.media.application.ObjectStorage;
-import com.shop.media.application.port.RenditionPort;
-import com.shop.support.AbstractIntegrationTest;
+import com.shop.support.AbstractMessagingTest;
 import com.shop.support.TestImages;
 import com.shop.support.TestProducts;
 import com.shop.support.TestShops;
@@ -36,7 +35,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-class MediaIT extends AbstractIntegrationTest {
+class MediaIT extends AbstractMessagingTest {
 
   private static final HttpClient BROWSER = HttpClient.newHttpClient();
 
@@ -44,7 +43,6 @@ class MediaIT extends AbstractIntegrationTest {
   @Autowired ObjectMapper json;
   @Autowired ProductAdminService products;
   @Autowired ObjectStorage storage;
-  @Autowired RenditionPort renditions;
 
   private TestShop shop;
   private RequestPostProcessor seller;
@@ -99,7 +97,9 @@ class MediaIT extends AbstractIntegrationTest {
     long id = id(confirm(key, value));
     assertThat(id(confirm(key, value))).as("confirming twice").isEqualTo(id);
 
-    TenantContext.runAs(shop.id(), () -> renditions.createFor(id));
+    // Resizing starts when the event arrives through Kafka.
+    await().atMost(Duration.ofSeconds(60)).untilAsserted(() -> mvc.perform(get("/api/products/shirt").with(shop.here()))
+        .andExpect(jsonPath("$.data.content.imagesByOptionValue['" + value + "'][0]").value(endsWith("-1600.jpg"))));
     mvc.perform(get("/api/products/shirt").with(shop.here()))
         .andExpect(jsonPath("$.data.content.images", hasSize(0)))
         .andExpect(jsonPath("$.data.content.imagesByOptionValue['" + value + "'][0]").value(endsWith("-1600.jpg")));

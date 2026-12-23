@@ -3,15 +3,24 @@ package com.shop.catalog.infrastructure;
 import com.shop.catalog.domain.Product;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
   Optional<Product> findBySlugAndActiveTrue(String slug);
+
+  record SlugRow(Long id, String slug) {}
+
+  /** For walking through all slugs of a shop in pages. */
+  @Transactional(readOnly = true)
+  @Query("select p.id as id, p.slug as slug from Product p where p.id > :lastId order by p.id")
+  List<SlugRow> findSlugsAfter(@Param("lastId") Long lastId, Limit limit);
 
   boolean existsBySlug(String slug);
 

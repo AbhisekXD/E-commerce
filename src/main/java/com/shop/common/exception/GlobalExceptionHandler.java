@@ -19,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.method.ParameterErrors;
 import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
@@ -114,6 +115,15 @@ public class GlobalExceptionHandler {
   ResponseEntity<ErrorResponse> locking(Exception ex, HttpServletRequest req) {
     log.info("Lock conflict at {}: {}", req.getRequestURI(), ex.getClass().getSimpleName());
     return build(ErrorCode.CONCURRENT_MODIFICATION, null, req, NOTHING);
+  }
+
+  /** Usually an exhausted connection pool. A moment later there may be a free connection. */
+  @ExceptionHandler(CannotCreateTransactionException.class)
+  ResponseEntity<ErrorResponse> noConnection(CannotCreateTransactionException ex, HttpServletRequest req) {
+    log.warn("No database transaction at {}", req.getRequestURI(), ex);
+    var headers = new HttpHeaders();
+    headers.set(HttpHeaders.RETRY_AFTER, "1");
+    return build(ErrorCode.SERVICE_UNAVAILABLE, null, req, NOTHING, headers);
   }
 
   /** Unique or check constraint. The database message names columns, so it is logged and not returned. */

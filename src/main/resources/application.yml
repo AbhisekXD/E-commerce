@@ -35,12 +35,41 @@ spring:
       shop_app_password: ${DB_APP_PASSWORD}
       shop_platform_password: ${DB_PLATFORM_PASSWORD}
   data:
+    mongodb:
+      repositories.type: none
     redis:
-      repositories:
-        enabled: false
-      # Redis only speeds things up. When it is slow or down, requests must move on quickly.
+      repositories.enabled: false
+      # Redis only speeds things up, so callers give up quickly and carry on without it.
       timeout: 500ms
       connect-timeout: 500ms
+  elasticsearch:
+    connection-timeout: 1s
+    socket-timeout: 3s
+  kafka:
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        linger.ms: 5
+        # A send is settled within 10 s, so the outbox relay never leaves one in flight behind its back.
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+    consumer:
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      isolation-level: read_committed
+      max-poll-records: 200
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record
+      concurrency: 3
+      observation-enabled: true
+    template:
+      observation-enabled: true
   security:
     oauth2:
       resourceserver:
@@ -87,6 +116,16 @@ app:
     realm: shop
     client-id: shop-admin-cli
     client-secret: ${SHOP_ADMIN_CLIENT_SECRET:}
+  messaging:
+    # Turn off to run without Kafka: events then wait in the outbox. Also set
+    # spring.kafka.listener.auto-startup and spring.kafka.admin.auto-create to false.
+    relay-enabled: true
+    retry: { max-retries: 5, initial-interval: 500ms, max-interval: 10s }
+  search:
+    alias: products
+  bloom:
+    # Per shop. 100,000 entries at 0.1 % take about 180 KB in Redis.
+    product-slugs: { expected-insertions: 100000, false-positive-rate: 0.001 }
   orders:
     reporting-zone: Asia/Kolkata
   payments:

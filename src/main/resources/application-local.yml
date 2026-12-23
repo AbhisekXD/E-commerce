@@ -11,7 +11,6 @@ spring:
         jwt:
           issuer-uri: http://localhost:8180/realms/shop
 
-  # The clients for the services below are added in later phases; until then these values are unused.
   data:
     mongodb:
       uri: mongodb://shop:${MONGO_PASSWORD}@localhost:27017/catalog?authSource=admin

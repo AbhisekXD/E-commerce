@@ -1,6 +1,6 @@
 package com.shop.common.event;
 
-/** A payment attempt failed or did not match the order. */
+/** One attempt was declined, or (AMOUNT_MISMATCH) the money did not match. The order itself is still open. */
 public record PaymentFailedEvent(Long orderId, Long paymentId, String reason) implements DomainEvent {
 
   @Override

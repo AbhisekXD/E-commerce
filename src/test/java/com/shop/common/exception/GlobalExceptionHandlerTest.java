@@ -35,6 +35,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -71,6 +72,16 @@ class GlobalExceptionHandlerTest {
         .andExpect(jsonPath("$.path").value("/fail"))
         .andExpect(jsonPath("$.traceId").value("abc123"))
         .andExpect(jsonPath("$.details.entity").value("Order"));
+  }
+
+  @Test
+  void anExhaustedConnectionPoolAsksToRetry() throws Exception {
+    controller.failure = () -> new CannotCreateTransactionException("secret");
+    mvc.perform(get("/fail"))
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(header().string("Retry-After", "1"))
+        .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"))
+        .andExpect(content().string(not(containsString("secret"))));
   }
 
   static Stream<Arguments> mappedExceptions() {

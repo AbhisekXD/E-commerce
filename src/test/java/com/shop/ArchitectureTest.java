@@ -29,7 +29,8 @@ class ArchitectureTest {
   static final ArchRule commonDependsOnNoModule = noClasses().that().resideInAPackage("com.shop.common..")
       .should().dependOnClassesThat().resideInAnyPackage("com.shop.tenant..", "com.shop.customer..",
           "com.shop.catalog..", "com.shop.inventory..", "com.shop.cart..", "com.shop.order..",
-          "com.shop.payment..", "com.shop.wishlist..", "com.shop.notification..", "com.shop.media..", "com.shop.platform..")
+          "com.shop.payment..", "com.shop.wishlist..", "com.shop.notification..", "com.shop.media..",
+          "com.shop.search..", "com.shop.live..", "com.shop.platform..")
       .allowEmptyShould(true);
 
   /** PlatformDatabase bypasses Row-Level Security, so request code must never reach it. */
