@@ -1,10 +1,11 @@
 package com.shop.payment.application;
 
+import com.shop.common.tenant.TenantContext;
 import com.shop.payment.application.port.PaymentGateway;
 import com.shop.payment.domain.Payment;
 import com.shop.payment.domain.PaymentStatus;
 import com.shop.payment.infrastructure.PaymentRepository;
-import com.shop.tenant.application.TenantTasks;
+import com.shop.tenant.application.TenantDirectory;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,7 +31,7 @@ class PaymentJobs {
   /** Long after the order expired; a buyer can no longer complete this payment. */
   private static final Duration GIVE_UP_AFTER = Duration.ofDays(1);
 
-  private final TenantTasks shops;
+  private final TenantDirectory shops;
   private final PaymentGateways gateways;
   private final PaymentLedger ledger;
   private final PaymentRepository payments;
@@ -39,10 +40,16 @@ class PaymentJobs {
   @Scheduled(initialDelayString = "${app.payments.job-interval:PT5M}",
       fixedDelayString = "${app.payments.job-interval:PT5M}")
   void run() {
-    shops.forEachShop("payments", () -> gateways.online().forEach(gateway -> {
-      reconcile(gateway);
-      refund(gateway);
-    }));
+    for (var shop : shops.allIds()) {
+      try {
+        TenantContext.runAs(shop, () -> gateways.online().forEach(gateway -> {
+          reconcile(gateway);
+          refund(gateway);
+        }));
+      } catch (RuntimeException e) {
+        log.warn("Payment jobs failed for shop {}", shop, e); // the other shops still get their turn
+      }
+    }
   }
 
   void reconcile(PaymentGateway gateway) {

@@ -13,12 +13,13 @@ import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 
-@Disabled("Needs the real inventory module: with the in-memory fake it would prove nothing about row locks")
 class ConcurrentCheckoutIT extends AbstractIntegrationTest {
 
   private static final int BUYERS = 200;
@@ -26,6 +27,7 @@ class ConcurrentCheckoutIT extends AbstractIntegrationTest {
 
   @Autowired MockMvc mvc;
   @Autowired ShopFixtures fixtures;
+  @Autowired StringRedisTemplate redis;
 
   @Test
   void fiftyUnitsMakeExactlyFiftyOrders() throws Exception {
@@ -58,8 +60,21 @@ class ConcurrentCheckoutIT extends AbstractIntegrationTest {
 
     assertThat(outcomes).isEqualTo(Map.of(201, (long) UNITS, 422, (long) (BUYERS - UNITS)));
     assertThat(fixtures.available(shop, item)).isZero();
+    String gateCounter = "t:{" + shop.id() + "}:stock:" + item;
+    assertThat(redis.opsForValue().get(gateCounter)).isEqualTo("0");
+    assertThat(ShopFixtures.<String>database(db -> db.queryForObject(
+        "SELECT available || '/' || reserved FROM inventory WHERE variant_id = ?", String.class, item)))
+        .isEqualTo("0/" + UNITS);
     assertThat(ShopFixtures.<Long>database(db -> db.queryForObject(
         "SELECT coalesce(sum(quantity), 0) FROM order_lines WHERE variant_id = ?", Long.class, item)))
         .isEqualTo(UNITS);
+
+    // Units given back reach both the ledger and the gate.
+    long order = ShopFixtures.database(db -> db.queryForObject(
+        "SELECT min(id) FROM orders WHERE tenant_id = ?", Long.class, shop.id().value()));
+    BuyerClient.as(mvc, shop, "SHOP_ADMIN").call(HttpMethod.PATCH, "/api/admin/orders/" + order + "/status",
+        "{\"status\":\"CANCELLED\"}").andExpect(MockMvcResultMatchers.status().isOk());
+    assertThat(fixtures.available(shop, item)).isEqualTo(1);
+    assertThat(redis.opsForValue().get(gateCounter)).isEqualTo("1");
   }
 }

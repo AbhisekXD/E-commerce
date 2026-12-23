@@ -10,10 +10,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.shop.cart.application.port.CartCheckoutPort;
-import com.shop.cart.application.port.OutOfStockException;
 import com.shop.common.exception.ConflictException;
 import com.shop.inventory.application.port.StockGate;
 import com.shop.inventory.application.port.StockGate.Result;
+import com.shop.inventory.domain.InsufficientStockException;
 import com.shop.order.domain.OrderStatus;
 import java.math.BigDecimal;
 import java.util.List;
@@ -62,7 +62,7 @@ class CheckoutServiceTest {
   @Test
   void aSoldOutSaleNeverReachesTheDatabase() {
     when(gate.tryAcquire("7:k", CART)).thenReturn(Result.SOLD_OUT);
-    assertThatThrownBy(this::place).isInstanceOf(OutOfStockException.class);
+    assertThatThrownBy(this::place).isInstanceOf(InsufficientStockException.class);
     verify(transaction, never()).place(any(), any(), any(), any(), any());
   }
 

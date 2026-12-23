@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,14 +22,13 @@ public class SalesSummaryService {
   static final int DAYS = 14;
 
   private final JdbcClient jdbc;
-  private final ObjectProvider<StockSummaryPort> stock;
+  private final StockSummaryPort stock;
   private final OrderProperties properties;
   private final Clock clock;
 
   public record Day(LocalDate date, BigDecimal revenue, long orders) {}
 
-  /** {@code lowStockVariants} is null when the figure is not available. */
-  public record Summary(long ordersToday, BigDecimal revenueToday, long pendingOrders, Long lowStockVariants,
+  public record Summary(long ordersToday, BigDecimal revenueToday, long pendingOrders, long lowStockVariants,
       List<Day> revenueByDay) {}
 
   /** Counts confirmed orders (PAID, SHIPPED, DELIVERED) on the day they were placed. Days without sales are zero. */
@@ -50,8 +48,7 @@ public class SalesSummaryService {
     List<Day> days = IntStream.range(0, DAYS).mapToObj(first::plusDays)
         .map(d -> found.getOrDefault(d, new Day(d, BigDecimal.ZERO, 0))).toList();
     long pending = jdbc.sql("SELECT count(*) FROM orders WHERE status = 'PENDING_PAYMENT'").query(Long.class).single();
-    StockSummaryPort stockSummary = stock.getIfAvailable();
     return new Summary(days.getLast().orders(), days.getLast().revenue(), pending,
-        stockSummary == null ? null : stockSummary.lowStockVariants(), days);
+        stock.lowStockVariants(), days);
   }
 }

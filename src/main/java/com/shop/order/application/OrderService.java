@@ -4,6 +4,7 @@ import com.shop.common.exception.NotFoundException;
 import com.shop.common.response.PageResponse;
 import com.shop.common.util.PageUtils;
 import com.shop.common.util.Preconditions;
+import com.shop.inventory.application.port.ReservationExpiryHandler;
 import com.shop.order.application.port.OrderPaymentPort;
 import com.shop.order.domain.Order;
 import com.shop.order.domain.OrderStatus;
@@ -20,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class OrderService implements OrderPaymentPort {
+public class OrderService implements OrderPaymentPort, ReservationExpiryHandler {
 
   private static final String ORDER = "Order";
   private static final Instant END_OF_TIME = Instant.parse("9999-12-31T00:00:00Z");
@@ -77,15 +78,14 @@ public class OrderService implements OrderPaymentPort {
     return OrderResponse.forSeller(order);
   }
 
-  /** Returns false when the order was paid or cancelled in the meantime. */
+  /** Called by the inventory job when a reservation ran out. Does nothing if the order was paid or closed meanwhile. */
+  @Override
   @Transactional
-  boolean expire(Long orderId) {
+  public void expire(Long orderId) {
     Order order = locked(orderId);
-    if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
-      return false;
+    if (order.getStatus() == OrderStatus.PENDING_PAYMENT) {
+      transitions.apply(order, OrderStatus.EXPIRED);
     }
-    transitions.apply(order, OrderStatus.EXPIRED);
-    return true;
   }
 
   @Override

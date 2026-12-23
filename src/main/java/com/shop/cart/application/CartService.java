@@ -1,7 +1,6 @@
 package com.shop.cart.application;
 
 import com.shop.cart.application.port.CartCheckoutPort;
-import com.shop.cart.application.port.OutOfStockException;
 import com.shop.cart.domain.Cart;
 import com.shop.cart.domain.CartItem;
 import com.shop.cart.infrastructure.CartItemRepository;
@@ -14,6 +13,8 @@ import com.shop.common.tenant.TenantContext;
 import com.shop.common.util.MoneyUtils;
 import com.shop.common.util.Preconditions;
 import com.shop.inventory.application.port.StockQueryPort;
+import com.shop.inventory.application.port.StockStatus;
+import com.shop.inventory.domain.InsufficientStockException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -122,7 +123,7 @@ public class CartService implements CartCheckoutPort {
   private void requireStock(Long variantId, int wanted) {
     int left = stock.availableFor(List.of(variantId)).getOrDefault(variantId, 0);
     if (left < wanted) {
-      throw new OutOfStockException(variantId, wanted, Math.max(left, 0));
+      throw new InsufficientStockException(variantId, wanted, Math.max(left, 0));
     }
   }
 
@@ -150,7 +151,7 @@ public class CartService implements CartCheckoutPort {
 
   private static CartView.Line line(VariantSnapshot v, int quantity, int available) {
     return new CartView.Line(v.variantId(), v.productId(), v.productSlug(), v.productName(), v.label(), v.imageUrl(),
-        v.price(), v.mrp(), quantity, MoneyUtils.multiply(v.price(), quantity), StockLabel.of(available),
+        v.price(), v.mrp(), quantity, MoneyUtils.multiply(v.price(), quantity), StockStatus.of(available),
         v.sellable());
   }
 

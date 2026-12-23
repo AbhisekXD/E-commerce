@@ -27,7 +27,6 @@ CREATE TABLE orders (
 CREATE INDEX idx_orders_customer_created ON orders (tenant_id, customer_id, created_at DESC, id DESC);
 CREATE INDEX idx_orders_created          ON orders (tenant_id, created_at DESC, id DESC);
 CREATE INDEX idx_orders_status_created   ON orders (tenant_id, status, created_at DESC, id DESC);
-CREATE INDEX idx_orders_unpaid           ON orders (tenant_id, created_at) WHERE status = 'PENDING_PAYMENT';
 
 CREATE TABLE order_lines (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -47,6 +46,10 @@ CREATE TABLE order_lines (
   CONSTRAINT fk_order_lines_variant FOREIGN KEY (tenant_id, variant_id) REFERENCES product_variants (tenant_id, id)
 );
 CREATE INDEX idx_order_lines_variant ON order_lines (tenant_id, variant_id);
+
+-- Stock can only be held for an order that exists in the same shop.
+ALTER TABLE stock_reservations ADD CONSTRAINT fk_reservations_order
+  FOREIGN KEY (tenant_id, order_id) REFERENCES orders (tenant_id, id);
 
 ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE orders FORCE ROW LEVEL SECURITY;

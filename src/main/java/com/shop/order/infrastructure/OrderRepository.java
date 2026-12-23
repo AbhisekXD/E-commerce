@@ -13,7 +13,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.transaction.annotation.Transactional;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
 
@@ -37,9 +36,4 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
   Page<Order> findAllByOrderByCreatedAtDescIdDesc(Pageable page);
 
   Page<Order> findByStatusOrderByCreatedAtDescIdDesc(OrderStatus status, Pageable page);
-
-  /** Declared query methods get no transaction of their own, and without one no shop is set for RLS. */
-  @Transactional(readOnly = true)
-  @Query("select o.id from Order o where o.status = :status and o.createdAt < :before order by o.createdAt")
-  List<Long> findIdsOlderThan(@Param("status") OrderStatus status, @Param("before") Instant before, Limit limit);
 }

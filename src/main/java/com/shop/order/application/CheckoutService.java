@@ -1,10 +1,10 @@
 package com.shop.order.application;
 
 import com.shop.cart.application.port.CartCheckoutPort;
-import com.shop.cart.application.port.OutOfStockException;
 import com.shop.common.security.AuthPrincipal;
 import com.shop.common.util.Preconditions;
 import com.shop.inventory.application.port.StockGate;
+import com.shop.inventory.domain.InsufficientStockException;
 import com.shop.order.domain.Order;
 import com.shop.order.domain.ShippingAddress;
 import java.util.Optional;
@@ -40,7 +40,7 @@ public class CheckoutService {
     String gateKey = Order.gateKey(customerId, idempotencyKey);
     StockGate.Result result = gate.tryAcquire(gateKey, wanted);
     if (result == StockGate.Result.SOLD_OUT) {
-      throw new OutOfStockException(wanted.keySet());
+      throw new InsufficientStockException(wanted.keySet());
     }
     try {
       return transaction.place(customerId, buyer, idempotencyKey, address, wanted);

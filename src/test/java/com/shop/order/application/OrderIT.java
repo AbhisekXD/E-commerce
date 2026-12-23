@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.shop.inventory.application.ReservationExpiryJob;
 import com.shop.support.AbstractIntegrationTest;
 import com.shop.support.BuyerClient;
 import com.shop.support.ShopFixtures;
@@ -27,7 +28,7 @@ class OrderIT extends AbstractIntegrationTest {
 
   @Autowired MockMvc mvc;
   @Autowired ShopFixtures fixtures;
-  @Autowired OrderExpiryJob expiry;
+  @Autowired ReservationExpiryJob expiry;
   private TestShop shop;
   private BuyerClient buyer;
   private BuyerClient seller;
@@ -153,9 +154,9 @@ class OrderIT extends AbstractIntegrationTest {
     long recent = buyer.placeOrder(shirt, 1);
     buyer.pay(paid, "COD").andExpect(status().isOk());
     ShopFixtures.database(db -> db.update(
-        "UPDATE orders SET created_at = now() - interval '16 minutes' WHERE id IN (?, ?)", overdue, paid));
+        "UPDATE stock_reservations SET expires_at = now() - interval '1 minute' WHERE order_id IN (?, ?)", overdue, paid));
 
-    expiry.run();
+    expiry.releaseExpired();
 
     buyer.get("/api/orders/" + overdue).andExpect(jsonPath("$.data.status").value("EXPIRED"));
     buyer.get("/api/orders/" + paid).andExpect(jsonPath("$.data.status").value("PAID"));
@@ -188,6 +189,7 @@ class OrderIT extends AbstractIntegrationTest {
 
   @Test
   void summariesCountConfirmedOrdersByDay() throws Exception {
+    fixtures.variant(shop, "80.00", 5);
     long shirt = fixtures.variant(shop, "500.00", 20);
     long today = buyer.placeOrder(shirt, 1);
     long twoDaysAgo = buyer.placeOrder(shirt, 3);
@@ -201,6 +203,7 @@ class OrderIT extends AbstractIntegrationTest {
         .andExpect(jsonPath("$.data.ordersToday").value(1))
         .andExpect(jsonPath("$.data.revenueToday").value(500.0))
         .andExpect(jsonPath("$.data.pendingOrders").value(1))
+        .andExpect(jsonPath("$.data.lowStockVariants").value(1))
         .andExpect(jsonPath("$.data.revenueByDay.length()").value(14))
         .andExpect(jsonPath("$.data.revenueByDay[11].revenue").value(1500.0))
         .andExpect(jsonPath("$.data.revenueByDay[12].orders").value(0));

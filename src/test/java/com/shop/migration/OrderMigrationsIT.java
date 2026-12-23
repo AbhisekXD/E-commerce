@@ -23,7 +23,7 @@ class OrderMigrationsIT {
       pg.start();
       var db = new JdbcTemplate(
           new DriverManagerDataSource(pg.getJdbcUrl(), TestDatabase.OWNER, TestDatabase.OWNER_PASSWORD));
-      migrateTo(pg, "3");
+      migrateTo(pg, "5");
       assertThat(tables(db)).contains("customers", "product_variants").doesNotContain("carts", "orders", "payments");
       UUID shop = newShop(db, "a");
       UUID otherShop = newShop(db, "b");
@@ -40,6 +40,7 @@ class OrderMigrationsIT {
 
       long order = newOrder(db, shop, customer, "key");
       newOrder(db, otherShop, stranger, "key");
+      rejected("fk_reservations_order", () -> holdStock(db, shop, order + 1_000));
       rejected("uk_orders_customer_idem", () -> newOrder(db, shop, customer, "key"));
       rejected("fk_orders_customer", () -> newOrder(db, shop, stranger, "other"));
       newPayment(db, shop, order, "PENDING");
@@ -69,6 +70,16 @@ class OrderMigrationsIT {
           currency, ship_full_name, ship_phone, ship_line1, ship_city, ship_state, ship_pincode)
         VALUES (?, ?, gen_random_uuid(), 'a@shop.test', ?, 'PENDING_PAYMENT', 10, 'INR', 'A', '9876543210', 'L', 'C',
           'S', '560001') RETURNING id""", Long.class, shop, customer, key);
+  }
+
+  private static void holdStock(JdbcTemplate db, UUID shop, long order) {
+    long product = db.queryForObject("INSERT INTO products (tenant_id, slug, name) VALUES (?, 'p', 'P') RETURNING id",
+        Long.class, shop);
+    long variant = db.queryForObject(
+        "INSERT INTO product_variants (tenant_id, product_id, sku, price, combo_key) VALUES (?, ?, 's', 10, '') RETURNING id",
+        Long.class, shop, product);
+    db.update("INSERT INTO stock_reservations (tenant_id, order_id, variant_id, quantity, status, expires_at) "
+        + "VALUES (?, ?, ?, 1, 'HELD', now())", shop, order, variant);
   }
 
   private static void newPayment(JdbcTemplate db, UUID shop, long order, String status) {

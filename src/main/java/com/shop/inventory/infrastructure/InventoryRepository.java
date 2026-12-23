@@ -37,6 +37,8 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
   @Query("select new com.shop.inventory.domain.Availability(i.variantId, i.available) from Inventory i order by i.id")
   Slice<Availability> findAllAvailability(Pageable page);
 
+  long countByAvailableLessThanEqual(int max);
+
   @Query("select i from Inventory i where i.available <= :max")
   Page<Inventory> findUpTo(@Param("max") int max, Pageable page);
 }

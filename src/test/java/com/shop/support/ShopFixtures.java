@@ -1,10 +1,9 @@
 package com.shop.support;
 
+import com.shop.catalog.application.ProductAdminService;
 import com.shop.common.tenant.TenantContext;
-import com.shop.inventory.application.port.StockAdminPort;
 import com.shop.inventory.application.port.StockQueryPort;
 import com.shop.support.TestShops.TestShop;
-import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
@@ -18,12 +17,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 public class ShopFixtures {
 
-  private final StockAdminPort stockAdmin;
+  private final ProductAdminService products;
   private final StockQueryPort stock;
   private final TransactionTemplate tx;
 
-  ShopFixtures(StockAdminPort stockAdmin, StockQueryPort stock, PlatformTransactionManager transactions) {
-    this.stockAdmin = stockAdmin;
+  ShopFixtures(ProductAdminService products, StockQueryPort stock, PlatformTransactionManager transactions) {
+    this.products = products;
     this.stock = stock;
     this.tx = new TransactionTemplate(transactions);
   }
@@ -42,20 +41,23 @@ public class ShopFixtures {
     }
   }
 
-  /** Returns the variant id. */
   public long variant(TestShop shop, String price, int units) {
+    return TestProducts.item(products, shop, price, units);
+  }
+
+  /** Bare order rows of one customer, for tests of modules that only refer to orders. */
+  public static List<Long> orders(TestShop shop, int count) {
     UUID tenant = shop.id().value();
-    String unique = UUID.randomUUID().toString();
-    long[] ids = database(db -> {
-      long product = db.queryForObject("INSERT INTO products (tenant_id, slug, name) VALUES (?, ?, 'Cotton T-shirt') RETURNING id",
-          Long.class, tenant, unique);
-      long variant = db.queryForObject("""
-          INSERT INTO product_variants (tenant_id, product_id, sku, price, combo_key) VALUES (?, ?, ?, ?, '')
-          RETURNING id""", Long.class, tenant, product, unique, new BigDecimal(price));
-      return new long[] {product, variant};
+    return database(db -> {
+      long customer = db.queryForObject(
+          "INSERT INTO customers (tenant_id, keycloak_id, email) VALUES (?, gen_random_uuid(), 'a@shop.test') RETURNING id",
+          Long.class, tenant);
+      return db.queryForList("""
+          INSERT INTO orders (tenant_id, customer_id, customer_subject, customer_email, idempotency_key, status, total,
+            currency, ship_full_name, ship_phone, ship_line1, ship_city, ship_state, ship_pincode)
+          SELECT ?, ?, gen_random_uuid(), 'a@shop.test', 'k' || n, 'PENDING_PAYMENT', 10, 'INR', 'A', '9876543210', 'L',
+            'C', 'S', '560001' FROM generate_series(1, ?) n RETURNING id""", Long.class, tenant, customer, count);
     });
-    TenantContext.runAs(shop.id(), () -> tx.executeWithoutResult(s -> stockAdmin.create(ids[0], ids[1], units)));
-    return ids[1];
   }
 
   public int available(TestShop shop, long variantId) {

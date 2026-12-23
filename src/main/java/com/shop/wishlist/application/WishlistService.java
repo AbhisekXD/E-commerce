@@ -2,12 +2,12 @@ package com.shop.wishlist.application;
 
 import com.shop.cart.application.CartService;
 import com.shop.cart.application.CartView;
-import com.shop.cart.application.StockLabel;
 import com.shop.catalog.application.port.CatalogQueryPort;
 import com.shop.common.exception.NotFoundException;
 import com.shop.common.tenant.TenantContext;
 import com.shop.common.util.Preconditions;
 import com.shop.inventory.application.port.StockQueryPort;
+import com.shop.inventory.application.port.StockStatus;
 import com.shop.wishlist.domain.WishlistItem;
 import com.shop.wishlist.infrastructure.WishlistRepository;
 import java.math.BigDecimal;
@@ -29,7 +29,7 @@ public class WishlistService {
   private final CartService cart;
 
   public record Item(Long variantId, Long productId, String productSlug, String productName, String label,
-      String imageUrl, BigDecimal price, BigDecimal mrp, String stock, boolean sellable, Instant addedAt) {}
+      String imageUrl, BigDecimal price, BigDecimal mrp, StockStatus stock, boolean sellable, Instant addedAt) {}
 
   /** Newest first. */
   @Transactional(readOnly = true)
@@ -44,7 +44,7 @@ public class WishlistService {
     return saved.stream().filter(w -> variants.containsKey(w.getVariantId())).map(w -> {
       var v = variants.get(w.getVariantId());
       return new Item(v.variantId(), v.productId(), v.productSlug(), v.productName(), v.label(), v.imageUrl(),
-          v.price(), v.mrp(), StockLabel.of(available.getOrDefault(v.variantId(), 0)), v.sellable(), w.getCreatedAt());
+          v.price(), v.mrp(), StockStatus.of(available.getOrDefault(v.variantId(), 0)), v.sellable(), w.getCreatedAt());
     }).toList();
   }
 

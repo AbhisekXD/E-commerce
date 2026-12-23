@@ -15,6 +15,7 @@ import com.shop.inventory.domain.InsufficientStockException;
 import com.shop.inventory.domain.Inventory;
 import com.shop.inventory.infrastructure.InventoryRepository;
 import com.shop.support.AbstractIntegrationTest;
+import com.shop.support.ShopFixtures;
 import com.shop.support.TestDatabase;
 import com.shop.support.TestProducts;
 import com.shop.support.TestShops;
@@ -45,6 +46,7 @@ class InventoryIT extends AbstractIntegrationTest {
   private TestShop shop;
   private long small;
   private long large;
+  private List<Long> orders;
 
   @BeforeEach
   void twoVariants() {
@@ -52,6 +54,7 @@ class InventoryIT extends AbstractIntegrationTest {
     var variants = TestProducts.withStock(products, shop, "shirt", 50, 300).variants();
     small = variants.get(0).id();
     large = variants.get(1).id();
+    orders = ShopFixtures.orders(shop, 200);
   }
 
   private void assertStock(long variantId, int available, int reserved) {
@@ -86,7 +89,7 @@ class InventoryIT extends AbstractIntegrationTest {
     lines.put(order % 2 == 0 ? large : small, 1);
     while (true) {
       try {
-        stock.reserve(order, lines);
+        stock.reserve(orders.get((int) order - 1), lines);
         return true;
       } catch (InsufficientStockException e) {
         return false;
@@ -99,14 +102,14 @@ class InventoryIT extends AbstractIntegrationTest {
   @Test
   void releaseAndCommitCountOnce() {
     TenantContext.runAs(shop.id(), () -> {
-      stock.reserve(1L, Map.of(small, 2, large, 3));
-      stock.reserve(2L, Map.of(small, 4));
-      stock.release(1L);
-      stock.release(1L);
-      stock.commit(1L);
-      stock.commit(2L);
-      stock.commit(2L);
-      stock.release(2L);
+      stock.reserve(orders.get(0), Map.of(small, 2, large, 3));
+      stock.reserve(orders.get(1), Map.of(small, 4));
+      stock.release(orders.get(0));
+      stock.release(orders.get(0));
+      stock.commit(orders.get(0));
+      stock.commit(orders.get(1));
+      stock.commit(orders.get(1));
+      stock.release(orders.get(1));
     });
     assertStock(small, 46, 0);
     assertStock(large, 300, 0);
@@ -114,10 +117,10 @@ class InventoryIT extends AbstractIntegrationTest {
 
   @Test
   void parallelReleasesGiveBackOnce() throws Exception {
-    TenantContext.runAs(shop.id(), () -> stock.reserve(1L, Map.of(small, 5)));
+    TenantContext.runAs(shop.id(), () -> stock.reserve(orders.get(0), Map.of(small, 5)));
     try (var exec = Executors.newVirtualThreadPerTaskExecutor()) {
       var calls = LongStream.range(0, 8)
-          .mapToObj(i -> exec.submit(() -> TenantContext.runAs(shop.id(), () -> stock.release(1L)))).toList();
+          .mapToObj(i -> exec.submit(() -> TenantContext.runAs(shop.id(), () -> stock.release(orders.get(0))))).toList();
       for (var call : calls) {
         call.get();
       }
@@ -127,7 +130,7 @@ class InventoryIT extends AbstractIntegrationTest {
 
   @Test
   void failedOrderHoldsNothing() {
-    assertThatThrownBy(() -> TenantContext.runAs(shop.id(), () -> stock.reserve(1L, Map.of(small, 51, large, 1))))
+    assertThatThrownBy(() -> TenantContext.runAs(shop.id(), () -> stock.reserve(orders.get(0), Map.of(small, 51, large, 1))))
         .isInstanceOf(InsufficientStockException.class);
     assertStock(small, 50, 0);
     assertStock(large, 300, 0);
@@ -136,7 +139,7 @@ class InventoryIT extends AbstractIntegrationTest {
   @Test
   void anotherShopCannotReserveThisStock() {
     var other = TestShops.create();
-    assertThatThrownBy(() -> TenantContext.runAs(other.id(), () -> stock.reserve(1L, Map.of(small, 1))))
+    assertThatThrownBy(() -> TenantContext.runAs(other.id(), () -> stock.reserve(orders.get(0), Map.of(small, 1))))
         .hasMessageContaining("not found");
     assertStock(small, 50, 0);
   }
@@ -144,13 +147,14 @@ class InventoryIT extends AbstractIntegrationTest {
   @Test
   void abandonedReservationsComeBack() throws Exception {
     TenantContext.runAs(shop.id(), () -> {
-      stock.reserve(1L, Map.of(small, 2));
-      stock.reserve(2L, Map.of(small, 3));
+      stock.reserve(orders.get(0), Map.of(small, 2));
+      stock.reserve(orders.get(1), Map.of(small, 3));
     });
     try (var db = TestDatabase.asPlatform();
         var ps = db.prepareStatement(
-            "UPDATE stock_reservations SET expires_at = now() - interval '1 minute' WHERE tenant_id = ? AND order_id = 1")) {
+            "UPDATE stock_reservations SET expires_at = now() - interval '1 minute' WHERE tenant_id = ? AND order_id = ?")) {
       ps.setObject(1, shop.id().value());
+      ps.setLong(2, orders.getFirst());
       ps.executeUpdate();
     }
     expiry.releaseExpired();

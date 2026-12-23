@@ -62,7 +62,7 @@ management:
 
 app:
   inventory:
-    hold: PT15M
+    hold: PT15M # an order not paid within this time expires
     expiry-interval: PT1M
     reconcile-interval: PT5M
     jobs-initial-delay: PT15S
@@ -88,8 +88,6 @@ app:
     client-id: shop-admin-cli
     client-secret: ${SHOP_ADMIN_CLIENT_SECRET:}
   orders:
-    payment-window: PT15M # unpaid orders expire after this and their stock is sold to others
-    expiry-interval: PT1M
     reporting-zone: Asia/Kolkata
   payments:
     cash-on-delivery: true
