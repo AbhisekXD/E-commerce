@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,6 +42,11 @@ public class TenantCache {
 
   /** What the loader throws reaches the caller, and nothing is cached. A null result is not cached either. */
   public <T> T get(String cache, String key, Class<T> type, Duration ttl, Supplier<T> loader) {
+    return get(cache, key, type, ttl, loader, value -> true);
+  }
+
+  /** Like the other one, but a value that fails {@code cacheable} is returned without being kept. */
+  public <T> T get(String cache, String key, Class<T> type, Duration ttl, Supplier<T> loader, Predicate<T> cacheable) {
     String entry = entryKey(cache, key);
     String lock = entry + ":lock";
     String token = UUID.randomUUID().toString();
@@ -65,7 +71,7 @@ public class TenantCache {
     }
     try {
       T value = loader.get();
-      if (value != null) {
+      if (value != null && cacheable.test(value)) {
         write(entry, value, ttl);
       }
       return value;

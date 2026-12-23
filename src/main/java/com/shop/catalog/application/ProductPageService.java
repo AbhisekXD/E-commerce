@@ -40,7 +40,8 @@ public class ProductPageService {
     if (!slugs.mightContain(slug)) {
       throw new NotFoundException("Product", slug); // made-up address: neither cache nor database is asked
     }
-    StaticPage page = cache.get(CacheNames.PRODUCT_PAGE, slug, StaticPage.class, PAGE_TTL, () -> pages.load(slug));
+    StaticPage page = cache.get(CacheNames.PRODUCT_PAGE, slug, StaticPage.class, PAGE_TTL, () -> pages.load(slug),
+        StaticPage::complete);
     var available = stock.availableFor(page.variants().stream().map(StaticVariant::id).toList());
     List<VariantView> views = page.variants().stream().map(v -> new VariantView(v.id(), v.sku(), v.optionValueIds(),
         v.price(), v.mrp(), StockStatus.of(available.getOrDefault(v.id(), 0)))).toList();

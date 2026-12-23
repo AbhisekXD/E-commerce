@@ -15,16 +15,20 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /** The part of a product page that only changes with a ProductChangedEvent, so it can be cached. */
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class ProductPageLoader {
 
+  /** Not {@code complete} when the description could not be read. Such a page is shown but not cached. */
   public record StaticPage(Long id, String slug, String name, Long categoryId, List<OptionView> options,
-      List<StaticVariant> variants, ContentView content) {}
+      List<StaticVariant> variants, ContentView content, boolean complete) {}
 
   public record StaticVariant(Long id, String sku, List<Long> optionValueIds, BigDecimal price, BigDecimal mrp) {}
 
@@ -37,11 +41,19 @@ public class ProductPageLoader {
     Product p = Preconditions.requireFound(products.findBySlugAndActiveTrue(slug), "Product", slug);
     var variants = p.activeVariants().stream()
         .map(v -> new StaticVariant(v.getId(), v.getSku(), v.optionValueIds(), v.getPrice(), v.getMrp())).toList();
-    return new StaticPage(p.getId(), p.getSlug(), p.getName(), p.getCategoryId(), Options.of(p), variants, contentOf(p));
+    Content text = new Content(null, Map.of());
+    boolean complete = true;
+    try {
+      text = content.find(p.getId()).orElse(text);
+    } catch (DataAccessException e) { // a product can be sold without its description
+      complete = false;
+      log.warn("Description of product {} is not available: {}", p.getId(), e.getMessage());
+    }
+    return new StaticPage(p.getId(), p.getSlug(), p.getName(), p.getCategoryId(), Options.of(p), variants,
+        contentOf(p, text), complete);
   }
 
-  private ContentView contentOf(Product p) {
-    var text = content.find(p.getId()).orElse(new Content(null, Map.of()));
+  private ContentView contentOf(Product p, Content text) {
     List<ImageRef> images = media.imagesOf(List.of(p.getId())).getOrDefault(p.getId(), List.of());
     var byValue = images.stream().filter(i -> i.optionValueId() != null).collect(Collectors.groupingBy(
         ImageRef::optionValueId, TreeMap::new, Collectors.mapping(ImageRef::url, Collectors.toList())));

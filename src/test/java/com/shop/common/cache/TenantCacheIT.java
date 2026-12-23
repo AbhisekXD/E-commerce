@@ -89,4 +89,15 @@ class TenantCacheIT extends AbstractIntegrationTest {
       Thread.currentThread().interrupt();
     }
   }
+
+  @Test
+  void aValueThatMayNotBeCachedIsLoadedAgain() {
+    var loads = new java.util.concurrent.atomic.AtomicInteger();
+    TenantContext.runAs(new com.shop.common.tenant.TenantId(java.util.UUID.randomUUID()), () -> {
+      for (int i = 0; i < 2; i++) {
+        cache.get("page", "partial", String.class, TTL, () -> "partial " + loads.incrementAndGet(), v -> false);
+      }
+    });
+    assertThat(loads).hasValue(2);
+  }
 }
