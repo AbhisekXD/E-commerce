@@ -53,6 +53,14 @@ class PlatformTenantIT extends AbstractIntegrationTest {
   }
 
   @Test
+  void hostNamesOfThePlatformAreReserved() throws Exception {
+    mvc.perform(post(URL).with(admin).contentType(MediaType.APPLICATION_JSON).content(body("auth")))
+        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors[0].message").value("this name is reserved"));
+    mvc.perform(post(URL).with(admin).contentType(MediaType.APPLICATION_JSON).content(body("authentic-" + UUID.randomUUID())))
+        .andExpect(status().isCreated());
+  }
+
+  @Test
   void onlyPlatformAdminsMayUseIt() throws Exception {
     mvc.perform(get(URL).with(TestShops.user(TestShops.create(), UUID.randomUUID(), "SHOP_ADMIN"))).andExpect(status().isForbidden());
     mvc.perform(get(URL)).andExpect(status().isUnauthorized());

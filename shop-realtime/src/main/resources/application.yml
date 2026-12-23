@@ -1,0 +1,44 @@
+spring:
+  application:
+    name: shop-realtime
+  config:
+    # Local runs share the backend's git-ignored .env, from this folder or the project root.
+    import: "optional:file:.env[.properties],optional:file:../.env[.properties]"
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
+      connect-timeout: 2s
+  lifecycle:
+    timeout-per-shutdown-phase: 10s
+
+server:
+  port: 8090
+  shutdown: graceful
+  # Set to "native" only behind a proxy that overwrites X-Forwarded-For, or clients can fake their address.
+  forward-headers-strategy: ${FORWARD_HEADERS:none}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  live:
+    ticket-secret: ${LIVE_TICKET_SECRET}
+    max-ticket-lifetime: 2m
+    allowed-origin-patterns: ${LIVE_ALLOWED_ORIGINS:http://localhost:3000,http://*.localhost:3000}
+    heartbeat: 20s
+    max-stream-duration: 30m
+    buffer-size: 64
+    max-connections: ${LIVE_MAX_CONNECTIONS:10000}
+    max-connections-per-user: 10
+    # Many shoppers can share one address behind a mobile carrier
+    max-connections-per-ip: ${LIVE_MAX_CONNECTIONS_PER_IP:200}

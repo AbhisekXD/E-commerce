@@ -1,0 +1,7 @@
+# One-off work before a rollout. Keep the shop-api tag equal to the one in overlays/auto.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: shop
+resources: [minio-init.yaml, migrate.yaml]
+images:
+  - { name: shop-api, newName: ghcr.io/your-user/shop-api, newTag: 1.0.0 }

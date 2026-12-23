@@ -1,0 +1,82 @@
+apiVersion: v1
+kind: Service
+metadata: { name: shop-api }
+spec:
+  selector: { app: shop-api }
+  ports: [{ port: 80, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: shop-api }
+spec:
+  # No replica count: the autoscaler owns it, and applying the manifests must not reset it.
+  strategy: { rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }
+  selector: { matchLabels: { app: shop-api } }
+  template:
+    metadata: { labels: { app: shop-api } }
+    spec:
+      terminationGracePeriodSeconds: 40
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: shop-api } }
+      containers:
+        - name: shop-api
+          image: shop-api
+          envFrom:
+            - { configMapRef: { name: shop-config } }
+            # Payment gateway keys, when the shop uses one
+            - { secretRef: { name: shop-payments, optional: true } }
+          env:
+            - { name: JAVA_TOOL_OPTIONS, value: "-XX:MaxRAMPercentage=65 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError" }
+            - { name: DB_APP_PASSWORD, valueFrom: { secretKeyRef: { name: shop-secrets, key: DB_APP_PASSWORD } } }
+            - { name: DB_PLATFORM_PASSWORD, valueFrom: { secretKeyRef: { name: shop-secrets, key: DB_PLATFORM_PASSWORD } } }
+            - { name: MONGO_PASSWORD, valueFrom: { secretKeyRef: { name: shop-secrets, key: MONGO_PASSWORD } } }
+            - { name: SPRING_DATA_REDIS_PASSWORD, valueFrom: { secretKeyRef: { name: shop-secrets, key: REDIS_PASSWORD } } }
+            - { name: SPRING_ELASTICSEARCH_PASSWORD, valueFrom: { secretKeyRef: { name: shop-secrets, key: ELASTIC_PASSWORD } } }
+            - name: SPRING_DATA_MONGODB_URI
+              value: mongodb://shop:$(MONGO_PASSWORD)@mongo:27017/catalog?authSource=admin
+            - { name: S3_ACCESS_KEY, valueFrom: { secretKeyRef: { name: shop-secrets, key: S3_ACCESS_KEY } } }
+            - { name: S3_SECRET_KEY, valueFrom: { secretKeyRef: { name: shop-secrets, key: S3_SECRET_KEY } } }
+            - { name: INTERNAL_API_TOKEN, valueFrom: { secretKeyRef: { name: shop-secrets, key: INTERNAL_API_TOKEN } } }
+            - { name: SHOP_ADMIN_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: shop-secrets, key: SHOP_ADMIN_CLIENT_SECRET } } }
+            - { name: REVALIDATE_SECRET, valueFrom: { secretKeyRef: { name: shop-secrets, key: REVALIDATE_SECRET } } }
+          ports: [{ containerPort: 8080 }]
+          resources:
+            requests: { cpu: 250m, memory: 768Mi }
+            limits: { memory: 768Mi }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: 8080 }, periodSeconds: 2, failureThreshold: 90 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: 8080 }, periodSeconds: 10, timeoutSeconds: 3 }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: 8080 }, periodSeconds: 5, timeoutSeconds: 3 }
+          # Traefik needs a moment to stop sending requests here.
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: shop-api }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: shop-api }
+  minReplicas: 2
+  maxReplicas: 3
+  metrics:
+    # CPU only: a JVM keeps the memory it once used, so a memory target would never scale down.
+    - { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } } }
+  behavior:
+    scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Pods, value: 2, periodSeconds: 30 }] }
+    scaleDown: { stabilizationWindowSeconds: 300, policies: [{ type: Pods, value: 1, periodSeconds: 60 }] }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: shop-api }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: shop-api } }

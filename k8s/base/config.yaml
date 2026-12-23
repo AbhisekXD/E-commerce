@@ -1,0 +1,26 @@
+# Public settings. Replace example.com everywhere under k8s/ with your own domain (see k8s/README.md).
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: shop-config }
+data:
+  # --- API. Spring reads these names directly, so no extra profile is needed. ---
+  SPRING_PROFILES_ACTIVE: prod
+  PLATFORM_DOMAIN: example.com
+  SERVER_FORWARD_HEADERS_STRATEGY: framework
+  # Transaction pooling keeps no server-side prepared statements, hence prepareThreshold=0.
+  SPRING_DATASOURCE_URL: jdbc:postgresql://pgbouncer:5432/shop?prepareThreshold=0
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "20"
+  # Migrations run once per release in the shop-migrate Job, as the owner. The API never holds that password.
+  SPRING_FLYWAY_ENABLED: "false"
+  # Tokens carry the public issuer; the keys are fetched inside the cluster.
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: https://auth.example.com/realms/shop
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/shop/protocol/openid-connect/certs
+  KEYCLOAK_URL: http://keycloak:8080
+  SPRING_DATA_REDIS_HOST: redis
+  SPRING_DATA_REDIS_PORT: "6379"
+  SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
+  SPRING_ELASTICSEARCH_USERNAME: elastic
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  # Browsers upload with URLs signed for this host, so it must be the public one.
+  S3_ENDPOINT: https://media.example.com
+  MEDIA_CDN_URL: https://media.example.com/shop-media

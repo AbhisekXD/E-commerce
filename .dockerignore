@@ -1,0 +1,11 @@
+# The API and web images are both built from the project root; list only what they need.
+*
+!pom.xml
+!src/main
+!web
+web/node_modules
+web/.next
+web/coverage
+web/test-results
+web/playwright-report
+**/.env*

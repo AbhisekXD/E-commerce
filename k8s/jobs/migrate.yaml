@@ -1,0 +1,37 @@
+# Applies the migrations shipped inside the API image, as the schema owner, before a rollout.
+apiVersion: batch/v1
+kind: Job
+metadata: { name: shop-migrate }
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata: { labels: { app: shop-migrate } }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      initContainers:
+        - name: copy
+          image: shop-api
+          command: [sh, -c, cp /migrations/*.sql /sql/]
+          volumeMounts: [{ name: sql, mountPath: /sql }]
+      containers:
+        - name: flyway
+          # Same major version as the Flyway library in the API
+          image: flyway/flyway:11-alpine
+          args: [migrate]
+          env:
+            - { name: FLYWAY_URL, value: "jdbc:postgresql://postgres:5432/shop" }
+            - { name: FLYWAY_USER, value: shop }
+            - { name: FLYWAY_LOCATIONS, value: "filesystem:/sql" }
+            - { name: FLYWAY_CONNECT_RETRIES, value: "30" }
+            - { name: REDGATE_DISABLE_TELEMETRY, value: "true" }
+            - { name: FLYWAY_PASSWORD, valueFrom: { secretKeyRef: { name: shop-secrets, key: DB_PASSWORD } } }
+            - { name: FLYWAY_PLACEHOLDERS_SHOP_APP_PASSWORD, valueFrom: { secretKeyRef: { name: shop-secrets, key: DB_APP_PASSWORD } } }
+            - { name: FLYWAY_PLACEHOLDERS_SHOP_PLATFORM_PASSWORD, valueFrom: { secretKeyRef: { name: shop-secrets, key: DB_PLATFORM_PASSWORD } } }
+          volumeMounts: [{ name: sql, mountPath: /sql }]
+      volumes:
+        - { name: sql, emptyDir: {} }

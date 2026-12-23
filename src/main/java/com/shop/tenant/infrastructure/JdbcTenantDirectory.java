@@ -11,6 +11,7 @@ import com.shop.tenant.domain.Tenant;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -51,6 +52,11 @@ class JdbcTenantDirectory implements TenantDirectory {
   @Override
   public Optional<Tenant> findBySlug(String slug) {
     return cached("slug:" + slug, () -> jdbc.sql(SELECT + "WHERE t.slug = ?").param(slug).query(this::map).optional());
+  }
+
+  @Override
+  public List<TenantId> allIds() {
+    return jdbc.sql("SELECT id FROM tenants ORDER BY id").query(UUID.class).list().stream().map(TenantId::new).toList();
   }
 
   @Override

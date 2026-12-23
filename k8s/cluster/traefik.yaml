@@ -1,0 +1,19 @@
+# Settings for the Traefik that ships with k3s. Applied once per cluster.
+# Plain Traefik arguments, because the chart renames its own settings between k3s versions.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata: { name: traefik, namespace: kube-system }
+spec:
+  valuesContent: |-
+    service:
+      spec:
+        # Keeps the real client address, which the rate limits depend on.
+        externalTrafficPolicy: Local
+    additionalArguments:
+      - "--entryPoints.web.http.redirections.entryPoint.to=:443"
+      - "--entryPoints.web.http.redirections.entryPoint.scheme=https"
+      # Longer than the 30 minutes a live stream may stay open.
+      - "--entryPoints.websecure.transport.respondingTimeouts.readTimeout=35m"
+      - "--entryPoints.websecure.transport.respondingTimeouts.idleTimeout=35m"
+      # Behind Cloudflare, list its address ranges or every visitor shares Cloudflare's address:
+      # - "--entryPoints.websecure.forwardedHeaders.trustedIPs=<ranges>"

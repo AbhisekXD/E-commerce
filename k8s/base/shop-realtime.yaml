@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: Service
+metadata: { name: shop-realtime }
+spec:
+  selector: { app: shop-realtime }
+  ports: [{ port: 80, targetPort: 8090 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: shop-realtime }
+spec:
+  # No replica count: the autoscaler owns it, and applying the manifests must not reset it.
+  strategy: { rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }
+  selector: { matchLabels: { app: shop-realtime } }
+  template:
+    metadata: { labels: { app: shop-realtime } }
+    spec:
+      terminationGracePeriodSeconds: 40
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: shop-realtime } }
+      containers:
+        - name: shop-realtime
+          image: shop-realtime
+          env:
+            - { name: JAVA_TOOL_OPTIONS, value: "-XX:MaxRAMPercentage=50 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError" }
+            - { name: REDIS_HOST, value: redis }
+            - { name: LIVE_ALLOWED_ORIGINS, value: "https://*.example.com" }
+            # Traefik sets X-Forwarded-For itself, so the per-address limit sees the real client.
+            - { name: FORWARD_HEADERS, value: native }
+            # The replacement for a pod that stops must be able to take over its browsers.
+            - { name: LIVE_MAX_CONNECTIONS, value: "5000" }
+            - { name: REDIS_PASSWORD, valueFrom: { secretKeyRef: { name: shop-secrets, key: REDIS_PASSWORD } } }
+            - { name: LIVE_TICKET_SECRET, valueFrom: { secretKeyRef: { name: shop-secrets, key: LIVE_TICKET_SECRET } } }
+          ports: [{ containerPort: 8090 }]
+          resources:
+            requests: { cpu: 100m, memory: 384Mi }
+            limits: { memory: 384Mi }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: 8090 }, periodSeconds: 2, failureThreshold: 90 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: 8090 }, periodSeconds: 10, timeoutSeconds: 3 }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: 8090 }, periodSeconds: 5, timeoutSeconds: 3 }
+          # Traefik needs a moment to stop sending requests here.
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: shop-realtime }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: shop-realtime }
+  minReplicas: 2
+  maxReplicas: 3
+  metrics:
+    # Idle connections cost memory, not CPU.
+    - { type: Resource, resource: { name: memory, target: { type: Utilization, averageUtilization: 85 } } }
+    - { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } } }
+  behavior:
+    scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Pods, value: 2, periodSeconds: 30 }] }
+    scaleDown: { stabilizationWindowSeconds: 300, policies: [{ type: Pods, value: 1, periodSeconds: 60 }] }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: shop-realtime }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: shop-realtime } }

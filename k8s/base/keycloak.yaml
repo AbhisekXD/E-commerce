@@ -1,0 +1,58 @@
+apiVersion: v1
+kind: Service
+metadata: { name: keycloak }
+spec:
+  selector: { app: keycloak }
+  ports: [{ port: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: keycloak }
+spec:
+  replicas: 1
+  # Two versions must not run against one database.
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: keycloak } }
+  template:
+    metadata: { labels: { app: keycloak } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.0
+          args: [start, --import-realm]
+          env:
+            - { name: KC_DB, value: postgres }
+            # Straight to PostgreSQL: Keycloak needs session features that transaction pooling breaks.
+            - { name: KC_DB_URL, value: "jdbc:postgresql://postgres:5432/keycloak" }
+            - { name: KC_DB_USERNAME, value: keycloak }
+            - { name: KC_DB_PASSWORD, valueFrom: { secretKeyRef: { name: shop-secrets, key: KEYCLOAK_DB_PASSWORD } } }
+            # Counted in PG_MAX_CONNECTIONS, see scripts/size.sh
+            - { name: KC_DB_POOL_MAX_SIZE, value: "15" }
+            - { name: KC_HOSTNAME, value: "https://auth.example.com" }
+            - { name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC, value: "true" }
+            - { name: KC_PROXY_HEADERS, value: xforwarded }
+            - { name: KC_HTTP_ENABLED, value: "true" }
+            - { name: KC_HEALTH_ENABLED, value: "true" }
+            - { name: KC_METRICS_ENABLED, value: "true" }
+            - { name: KC_CACHE, value: local }
+            - { name: JAVA_OPTS_KC_HEAP, value: "-XX:MaxRAMPercentage=60" }
+            - { name: KC_BOOTSTRAP_ADMIN_USERNAME, value: admin }
+            - { name: KC_BOOTSTRAP_ADMIN_PASSWORD, valueFrom: { secretKeyRef: { name: shop-secrets, key: KEYCLOAK_ADMIN_PASSWORD } } }
+            # Filled into the imported realm on first start
+            - { name: SHOP_WEB_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: shop-secrets, key: KEYCLOAK_CLIENT_SECRET } } }
+            - { name: SHOP_ADMIN_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: shop-secrets, key: SHOP_ADMIN_CLIENT_SECRET } } }
+          ports: [{ containerPort: 8080 }, { containerPort: 9000 }]
+          resources:
+            requests: { cpu: 250m, memory: 1Gi }
+            limits: { memory: 1Gi }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          startupProbe: { httpGet: { path: /health/started, port: 9000 }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /health/ready, port: 9000 }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /health/live, port: 9000 }, periodSeconds: 20 }
+          volumeMounts: [{ name: realm, mountPath: /opt/keycloak/data/import, readOnly: true }]
+      volumes:
+        # Created by scripts/production-realm.mjs, without the test users of the local realm
+        - { name: realm, configMap: { name: keycloak-realm } }

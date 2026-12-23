@@ -29,6 +29,14 @@ public abstract class AbstractIntegrationTest {
     registry.add("DB_APP_PASSWORD", () -> TestDatabase.APP_PASSWORD);
     registry.add("DB_PLATFORM_PASSWORD", () -> TestDatabase.PLATFORM_PASSWORD);
     registry.add("INTERNAL_API_TOKEN", () -> INTERNAL_TOKEN);
+    registry.add("spring.data.redis.host", TestRedis::host);
+    registry.add("spring.data.redis.port", TestRedis::port);
+    registry.add("spring.data.redis.timeout", () -> "5s"); // many test threads share a busy machine
+    registry.add("S3_ENDPOINT", TestStorage::endpoint);
+    registry.add("MEDIA_CDN_URL", () -> TestStorage.endpoint() + "/" + TestStorage.BUCKET);
+    registry.add("S3_ACCESS_KEY", () -> TestStorage.ACCESS_KEY);
+    registry.add("S3_SECRET_KEY", () -> TestStorage.SECRET_KEY);
+    registry.add("app.inventory.jobs-initial-delay", () -> "PT24H"); // tests run the jobs themselves
     // Keys are fetched on first use, so no identity provider is needed to start the context.
     registry.add(
         "spring.security.oauth2.resourceserver.jwt.jwk-set-uri", () -> "http://localhost:1/certs");

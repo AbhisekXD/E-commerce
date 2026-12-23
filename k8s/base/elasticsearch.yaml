@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: Service
+metadata: { name: elasticsearch }
+spec:
+  clusterIP: None
+  selector: { app: elasticsearch }
+  ports: [{ name: main, port: 9200 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: elasticsearch }
+spec:
+  serviceName: elasticsearch
+  replicas: 1
+  selector: { matchLabels: { app: elasticsearch } }
+  template:
+    metadata:
+      labels: { app: elasticsearch, tier: data }
+    spec:
+      terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: elasticsearch
+          image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+          ports: [{ containerPort: 9200 }]
+          resources:
+            requests: { cpu: 250m, memory: 2380Mi }
+            limits: { memory: 2380Mi }
+          envFrom: [{ configMapRef: { name: shop-sizing } }]
+          env:
+            - { name: discovery.type, value: single-node }
+            - { name: ES_JAVA_OPTS, value: "-Xms$(ES_HEAP_MB)m -Xmx$(ES_HEAP_MB)m" }
+            - { name: xpack.security.enabled, value: "true" }
+            # Only the API can reach this port (see network-policies.yaml), so no self-signed TLS to manage.
+            - { name: xpack.security.http.ssl.enabled, value: "false" }
+            - { name: ELASTIC_PASSWORD, valueFrom: { secretKeyRef: { name: shop-secrets, key: ELASTIC_PASSWORD } } }
+          startupProbe: { tcpSocket: { port: 9200 }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe:
+            exec: { command: [sh, -c, 'curl -fsS -u "elastic:$ELASTIC_PASSWORD" "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=1s" > /dev/null'] }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe: { tcpSocket: { port: 9200 }, periodSeconds: 20 }
+          volumeMounts:
+            - { name: data, mountPath: /usr/share/elasticsearch/data }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources: { requests: { storage: 10Gi } }
