@@ -34,6 +34,13 @@ spring:
     placeholders:
       shop_app_password: ${DB_APP_PASSWORD}
       shop_platform_password: ${DB_PLATFORM_PASSWORD}
+  data:
+    redis:
+      repositories:
+        enabled: false
+      # Redis only speeds things up. When it is slow or down, requests must move on quickly.
+      timeout: 500ms
+      connect-timeout: 500ms
   security:
     oauth2:
       resourceserver:
@@ -54,6 +61,19 @@ management:
         enabled: true
 
 app:
+  inventory:
+    hold: PT15M
+    expiry-interval: PT1M
+    reconcile-interval: PT5M
+    jobs-initial-delay: PT15S
+  storage:
+    endpoint: ${S3_ENDPOINT:http://localhost:9000}
+    public-base-url: ${MEDIA_CDN_URL:http://localhost:9000/shop-media}
+    region: us-east-1
+    access-key: ${S3_ACCESS_KEY}
+    secret-key: ${S3_SECRET_KEY}
+    media-bucket: shop-media
+    private-bucket: shop-private
   tenancy:
     platform-domain: ${PLATFORM_DOMAIN:localhost}
     # Shared with the Next.js server. X-Tenant-Id is ignored without it.
