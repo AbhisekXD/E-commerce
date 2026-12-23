@@ -16,8 +16,11 @@ export async function uploadImage(productId: number, file: File, optionValueId: 
   const ticket = await http<UploadTicket>("/api/admin/media/upload-url", {
     method: "POST", body: { productId, fileName: file.name, contentType: file.type, size: file.size },
   });
+  // The link is signed for exactly these headers. set() replaces whatever the case of the name; a plain object would send the type twice.
+  const headers = new Headers({ "Content-Type": file.type });
+  for (const [name, value] of Object.entries(ticket.headers ?? {})) headers.set(name, value);
   const res = await fetch(ticket.url, {
-    method: "PUT", body: file, headers: { "Content-Type": file.type, ...ticket.headers }, signal: AbortSignal.timeout(120_000),
+    method: "PUT", body: file, headers, signal: AbortSignal.timeout(120_000),
   }).catch(() => null);
   if (!res?.ok) throw new ApiError(res?.status ?? 0, "BUSINESS_RULE_VIOLATION", "The photo could not be uploaded. Try again.");
   return http("/api/admin/media/confirm", {

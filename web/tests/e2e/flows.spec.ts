@@ -82,6 +82,12 @@ test("the owner creates a product, adds a photo and sees it in the shop", async 
   await expect(page.getByRole("img", { name: "Khadi shirt, All variants, photo 1" })).toHaveCount(0);
   await page.goto("/p/khadi-shirt");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Khadi shirt");
+  await page.goBack();
+  await page.getByLabel("Name", { exact: true }).fill("Khadi overshirt");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Changes saved")).toBeVisible();
+  await page.goto("/p/khadi-shirt");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Khadi overshirt"); // not the cached name
 });
 
 test("roles open only their own pages", async ({ page, context }) => {

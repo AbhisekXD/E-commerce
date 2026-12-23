@@ -12,6 +12,10 @@ export function proxiedPath(segments: string[]): string | null {
   return `/api/${segments.join("/")}`;
 }
 
+/** Writes after which cached product lists and pages of the shop are out of date. */
+export const changesCatalog = (method: string, path: string): boolean =>
+  method !== "GET" && /^\/api\/admin\/(products|variants|categories|media)(\/|$)/.test(path) && !path.endsWith("/upload-url");
+
 /**
  * Shops on sibling subdomains count as "same site", so SameSite cookies alone would let one shop's page
  * write to another. Every write must come from a page on this very host.

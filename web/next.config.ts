@@ -15,6 +15,8 @@ const config: NextConfig = {
       { protocol: media.protocol === "https:" ? "https" : "http", hostname: media.hostname, port: media.port },
     ],
   },
+  // Notifications of the API link to /orders/{id}; the pages live under /account.
+  redirects: () => Promise.resolve([{ source: "/orders/:id(\\d+)", destination: "/account/orders/:id", permanent: false }]),
   experimental: { optimizePackageImports: ["lucide-react", "radix-ui"] },
 };
 

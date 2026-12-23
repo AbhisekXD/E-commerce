@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { encode } from "next-auth/jwt";
 import { jwtVerify, SignJWT } from "jose";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { proxiedPath, sameOrigin } from "@/shared/server/proxy";
+import { changesCatalog, proxiedPath, sameOrigin } from "@/shared/server/proxy";
 import { signLiveTicket, validSignature } from "@/shared/server/signatures";
 import { http, ok, problem, server } from "./server";
 
@@ -29,6 +29,13 @@ describe("proxy rules", () => {
   it("passes known areas", () => expect(proxiedPath(["cart", "items", "5001"])).toBe("/api/cart/items/5001"));
   it.each([[["internal", "shops"]], [["payments", "webhooks", "RAZORPAY"]], [["cart", "..", "internal"]], [["cart", "a/b"]], [["cart", ""]], [[]], [["constructor"]]])(
     "refuses %j", (path) => expect(proxiedPath(path)).toBeNull());
+  it("knows which writes change what the shop shows", () => {
+    expect(changesCatalog("PATCH", "/api/admin/products/5")).toBe(true);
+    expect(changesCatalog("DELETE", "/api/admin/media/9")).toBe(true);
+    expect(changesCatalog("GET", "/api/admin/products")).toBe(false);
+    expect(changesCatalog("POST", "/api/admin/media/upload-url")).toBe(false);
+    expect(changesCatalog("PATCH", "/api/admin/orders/5/status")).toBe(false);
+  });
   it("accepts writes from the same host only", () => {
     const h = (origin?: string) => new Headers({ host: "shop-a.localhost:3000", ...(origin && { origin }) });
     expect(sameOrigin("GET", h())).toBe(true);

@@ -93,16 +93,30 @@ describe("product editor", () => {
     await userEvent.click(within(row).getByRole("button", { name: "Save L / Red" }));
     await waitFor(() => expect(sent[1]).toEqual({ price: 900, mrp: 900, active: true, version: 1 }));
   });
+  it("saves over a background change, but not over another person's edit", async () => {
+    let theirs = false;
+    const versions: number[] = [];
+    server.use(http.get(api("/admin/products/501"), () => ok({ ...product, version: 6, ...(theirs && { name: "Their name" }) })),
+      http.patch(api("/admin/products/501"), async ({ request }) => { const { version } = (await request.json()) as { version: number }; versions.push(version); return version === 6 ? ok({}) : problem(409, "CONCURRENT_MODIFICATION"); }));
+    show(editor);
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Changes saved")).toBeVisible();
+    expect(versions).toEqual([4, 6]);
+    theirs = true;
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText(/changed somewhere else/)).toBeVisible();
+    expect(versions).toEqual([4, 6, 4]);
+  });
   it("uploads a photo straight to storage, then confirms it", async () => {
     const steps: string[] = [];
     server.use(
-      http.post(api("/admin/media/upload-url"), () => { steps.push("ticket"); return ok({ url: "http://media.test/put", headers: { "x-amz-acl": "private" }, key: "k1" }); }),
-      http.put("http://media.test/put", ({ request }) => { steps.push(`put ${request.headers.get("content-type")}`); return new Response(null) as never; }),
+      http.post(api("/admin/media/upload-url"), () => { steps.push("ticket"); return ok({ url: "http://media.test/put", headers: { "content-type": "image/png", "cache-control": "public" }, key: "k1" }); }),
+      http.put("http://media.test/put", ({ request }) => { steps.push(`put ${request.headers.get("content-type")} ${request.headers.get("cache-control")}`); return new Response(null) as never; }),
       http.post(api("/admin/media/confirm"), async ({ request }) => { steps.push(JSON.stringify(await request.json())); return ok({ id: 1, url: "x" }, 201); }));
     show(editor);
     await userEvent.upload(screen.getByLabelText("Add photo for Blue"), new File(["x"], "a.png", { type: "image/png" }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
-    expect(steps).toEqual(["ticket", "put image/png", '{"productId":501,"key":"k1","optionValueId":32}']);
+    expect(steps).toEqual(["ticket", "put image/png public", '{"productId":501,"key":"k1","optionValueId":32}']);
   });
   it("removes a photo only after asking", async () => {
     const gone: string[] = [];

@@ -106,7 +106,7 @@ const stockPush = (s, p, v) => push(`${s.id}:product:${p.id}`, { type: "stock", 
 function setOrder(s, o, to) {
   o.status = to;
   push(`${s.id}:orders:${o.sub}`, { type: "order", id: o.id, data: { status: to }, version: version++ });
-  const n = { id: ++nextId, title: `Order ${o.id} is now ${to.toLowerCase().replace("_", " ")}`, link: `/account/orders/${o.id}`, read: false, createdAt: new Date().toISOString() };
+  const n = { id: ++nextId, title: `Order ${o.id} is now ${to.toLowerCase().replace("_", " ")}`, link: `/orders/${o.id}`, read: false, createdAt: new Date().toISOString() };
   (s.notes[o.sub] ??= []).unshift(n);
   push(`${s.id}:notifications:${o.sub}`, { type: "notification", id: n.id, data: { title: n.title, link: n.link }, version: version++ });
 }
@@ -197,7 +197,7 @@ on("DELETE", "/api/admin/categories/:id", "SHOP_ADMIN", ({ s, a }) => { if (s.pr
 const stockRow = (p, v) => ({ variantId: v.id, productId: p.id, productName: p.name, label: label(p, v), sku: v.sku, available: v.available, reserved: v.reserved, status: status(v.available) });
 on("GET", "/api/admin/inventory", "STAFF", ({ s, q }) => page(s.products.flatMap((p) => p.variants.map((v) => stockRow(p, v))).filter((r) => q.get("lowStock") !== "true" || r.status !== "IN_STOCK"), q));
 on("POST", "/api/admin/inventory/:id/adjust", "STAFF", ({ s, a, body }) => { const { p, v } = find(s, a[0]); if (v.available + body.delta < 0) throw new Fail(422, "BUSINESS_RULE_VIOLATION", "Not enough stock"); v.available += body.delta; stockPush(s, p, v); return stockRow(p, v); });
-on("POST", "/api/admin/media/upload-url", "SHOP_ADMIN", ({ s, body }) => { const key = `tenants/${s.id}/products/${body.productId}/${randomUUID()}`; return { url: `${ORIGIN}/upload/${key}`, headers: { "Content-Type": body.contentType }, key }; });
+on("POST", "/api/admin/media/upload-url", "SHOP_ADMIN", ({ s, body }) => { const key = `tenants/${s.id}/products/${body.productId}/${randomUUID()}`; return { url: `${ORIGIN}/upload/${key}`, headers: { "content-type": body.contentType, "cache-control": "public, max-age=31536000, immutable" }, key }; });
 on("POST", "/api/admin/media/confirm", "SHOP_ADMIN", ({ s, body }) => {
   const p = product(s, body.productId), url = `${ORIGIN}/upload/${body.key}`; if (!uploads.has(body.key)) missing();
   const image = { id: ++nextId, optionValueId: body.optionValueId ?? null, url }; p.images.push(image); return { created: { id: image.id, url } };
@@ -248,7 +248,8 @@ createServer(async (req, res) => {
     if (path.startsWith("/upload/")) {
       const key = path.slice(8); const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "PUT", "Access-Control-Allow-Headers": "*" };
       if (req.method === "OPTIONS") { res.writeHead(204, cors); return res.end(); }
-      if (req.method === "PUT") { uploads.set(key, { raw, type: req.headers["content-type"] }); res.writeHead(200, cors); return res.end(); }
+      if (req.method === "PUT") { if ((req.headers["content-type"] ?? "").includes(",")) { res.writeHead(403, cors); return res.end(); } // as real storage does when the signed type differs
+        uploads.set(key, { raw, type: req.headers["content-type"] }); res.writeHead(200, cors); return res.end(); }
       const u = uploads.get(key); if (!u) return json(res, 404, {}); res.writeHead(200, { "Content-Type": u.type }); return res.end(u.raw);
     }
     if (path.startsWith("/live/")) {

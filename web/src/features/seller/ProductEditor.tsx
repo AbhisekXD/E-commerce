@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ApiError } from "@/shared/api/errors";
 import { http } from "@/shared/api/http";
 import type { AdminProduct, AdminVariant, Category, ImageRef } from "@/shared/api/types";
 import { number } from "@/shared/lib/format";
@@ -22,6 +23,9 @@ export function ProductEditor({ product, categories }: { product: AdminProduct; 
   );
 }
 
+/** The fields of the form as the API stores them. */
+const stored = (p: AdminProduct) => JSON.stringify([p.name, p.categoryId, p.active, p.description ?? "", Object.entries(p.attributes ?? {}).sort()]);
+
 function Details({ product: p, categories }: { product: AdminProduct; categories: Category[] }) {
   const router = useRouter();
   const [form, setForm] = useState({
@@ -30,10 +34,22 @@ function Details({ product: p, categories }: { product: AdminProduct; categories
   });
   const [nameError, setNameError] = useState<string>();
   const save = useMutation({
-    mutationFn: () => http(`/api/admin/products/${p.id}`, {
-      method: "PATCH",
-      body: { ...form, name: form.name.trim(), categoryId: Number(form.categoryId) || null, attributes: toAttributes(form.attributes), version: p.version },
-    }),
+    mutationFn: async () => {
+      const path = `/api/admin/products/${p.id}` as const;
+      const send = (version: number) => http(path, {
+        method: "PATCH",
+        body: { ...form, name: form.name.trim(), categoryId: Number(form.categoryId) || null, attributes: toAttributes(form.attributes), version },
+      });
+      try {
+        return await send(p.version);
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.code !== "CONCURRENT_MODIFICATION") throw e;
+        // Photos are resized in the background, which also raises the version. That is no reason to refuse the seller's text.
+        const now = await http<AdminProduct>(path);
+        if (stored(now) !== stored(p)) throw e;
+        return send(now.version);
+      }
+    },
     onSuccess: () => { toast.ok("Changes saved"); router.refresh(); },
   });
   return (

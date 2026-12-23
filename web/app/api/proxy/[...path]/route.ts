@@ -1,8 +1,9 @@
+import { revalidateTag } from "next/cache";
 import type { NextRequest } from "next/server";
 import type { ErrorCode } from "@/shared/api/errors";
 import { serverEnv } from "@/shared/config/env";
-import { shopHeaders } from "@/shared/server/api";
-import { proxiedPath, sameOrigin } from "@/shared/server/proxy";
+import { shopHeaders, shopTag } from "@/shared/server/api";
+import { changesCatalog, proxiedPath, sameOrigin } from "@/shared/server/proxy";
 import { sessionFrom } from "@/shared/server/session";
 import { shopForHost } from "@/shared/server/tenant";
 
@@ -33,6 +34,8 @@ async function forward(req: NextRequest, { params }: { params: Promise<{ path: s
     const res = await fetch(serverEnv().API_INTERNAL_URL + path + req.nextUrl.search, {
       method: req.method, headers, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(15_000), ...(body && { body }),
     });
+    // The seller must see their own change in the shop at once, not when the cached product data runs out.
+    if (res.ok && shop && changesCatalog(req.method, path)) revalidateTag(shopTag(shop.id, "catalog"));
     const out = new Headers({ "Cache-Control": "private, no-store" });
     for (const name of ["content-type", "retry-after"]) {
       const value = res.headers.get(name);

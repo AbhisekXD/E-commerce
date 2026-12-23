@@ -1,19 +1,5 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
-
-const realm = readFileSync(join(__dirname, "../../../keycloak/shop-realm.json"), "utf8");
-const password = process.env.SHOP_LOCAL_USER_PASSWORD ?? /SHOP_LOCAL_USER_PASSWORD:([^}]*)\}/.exec(realm)?.[1] ?? "";
-
-async function login(page: Page, start: string, user: string) {
-  await page.goto(start);
-  await page.waitForURL(/localhost:8180/);
-  await page.locator("#username").fill(user);
-  const secret = page.locator("#password");
-  if (!(await secret.isVisible())) await page.locator("#kc-login").click();
-  await secret.fill(password);
-  await page.locator("#kc-login").click();
-}
+import { expect, test } from "@playwright/test";
+import { login } from "./login";
 
 test("a buyer signs in on the shop's host, returns to the page, refreshes tokens and signs out everywhere", async ({ page }) => {
   await login(page, "/account/orders", "customer-a@shop.test");
