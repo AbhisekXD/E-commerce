@@ -54,7 +54,7 @@ export function NewProductForm({ categories }: { categories: Category[] }) {
   const problems = Object.entries(errors);
 
   return (
-    <form noValidate onSubmit={(e) => { e.preventDefault(); if (!create.isPending) submit(); }} className="space-y-12">
+    <form noValidate onSubmit={(e) => { e.preventDefault(); if (!create.isPending) submit(); }} className="max-w-5xl space-y-5">
       {problems.length > 0 && (
         <div ref={summary} tabIndex={-1} className="outline-none">
           <Notice tone="danger">
@@ -66,7 +66,7 @@ export function NewProductForm({ categories }: { categories: Category[] }) {
         </div>
       )}
 
-      <section aria-labelledby="basics" className="max-w-3xl space-y-5">
+      <section aria-labelledby="basics" className="panel space-y-5 p-5 sm:p-7">
         <h2 id="basics" className="text-xl">What it is</h2>
         <TextField id="name" label="Name" value={draft.name} error={errors.name} maxLength={200}
           onChange={(e) => patch({ name: e.target.value, ...(!ownSlug && { slug: slugify(e.target.value) }) })} />
@@ -82,13 +82,13 @@ export function NewProductForm({ categories }: { categories: Category[] }) {
         <AttributeRows rows={draft.attributes} onChange={(attributes) => patch({ attributes })} />
       </section>
 
-      <section aria-labelledby="options">
+      <section aria-labelledby="options" className="panel p-5 sm:p-7">
         <h2 id="options" className="text-xl">Options</h2>
         <p className="mt-1 mb-5 max-w-2xl text-muted">Add an option for each choice a buyer makes, such as size or colour. Skip this for a product that comes in one form.</p>
         <OptionEditor options={draft.options} errors={errors} onChange={(options) => patch({ options })} />
       </section>
 
-      <section aria-labelledby="variants-title">
+      <section aria-labelledby="variants-title" className="panel p-5 sm:p-7">
         <h2 id="variants-title" className="text-xl">Price and stock</h2>
         <p className="mt-1 text-muted" id="variants" tabIndex={-1}>{errors.variants ? <span className="font-medium text-danger">{errors.variants}</span> : plural(combos.length, "variant")}</p>
         {combos.length > 1 && combos.length <= MAX_COMBINATIONS && (
@@ -100,7 +100,7 @@ export function NewProductForm({ categories }: { categories: Category[] }) {
           </div>
         )}
         {combos.length <= MAX_COMBINATIONS && (
-          <ul role="list" className="mt-5 divide-y divide-line border-y border-line">
+          <ul role="list" className="mt-5 divide-y divide-line border-t border-line">
             {combos.map((c) => <VariantFields key={c.key} combo={c} value={row(c.key)} slug={draft.slug} errors={errors} optional={combos.length > 1} onChange={(p) => setRow(c.key, p)} />)}
           </ul>
         )}

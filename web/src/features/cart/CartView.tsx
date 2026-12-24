@@ -32,34 +32,34 @@ export function CartView() {
   const blocked = lines.some(lineBlocked);
 
   return (
-    <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_21rem]">
+    <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_23rem]">
       <ul role="list" className="divide-y divide-line border-y border-line">
-        {lines.map((l) => <Line key={l.variantId} line={l} onQuantity={(q) => setQuantity(l.variantId, q)} />)}
+        {lines.map((l, i) => <Line key={l.variantId} line={l} first={i === 0} onQuantity={(q) => setQuantity(l.variantId, q)} />)}
       </ul>
-      <section aria-labelledby="summary" className="self-start lg:sticky lg:top-6">
+      <section aria-labelledby="summary" className="self-start rounded-lg bg-canvas p-5 sm:p-7 lg:sticky lg:top-24">
         <h2 id="summary" className="text-xl">Summary</h2>
-        <dl className="num mt-4 flex justify-between text-lg">
+        <dl className="num mt-4 flex justify-between">
           <dt>{plural(itemCount, "item")}</dt>
           <dd className="font-semibold" aria-live="polite">{money(subtotal)}</dd>
         </dl>
         {blocked && <Notice tone="warn" className="mt-4">Remove the items that are no longer available to continue.</Notice>}
         {blocked
           ? <Button disabled className="mt-5 w-full">Check out</Button>
-          : <Link href="/checkout" className={buttonClass("primary", "mt-5 w-full")}>Check out</Link>}
+          : <Link href="/checkout" className={buttonClass("primary", "mt-5 min-h-13 w-full")}>Check out</Link>}
         <p className="mt-3 text-sm text-muted">Prices and stock are confirmed when you place the order.</p>
       </section>
     </div>
   );
 }
 
-function Line({ line: l, onQuantity }: { line: CartLine; onQuantity: (quantity: number) => void }) {
+function Line({ line: l, first, onQuantity }: { line: CartLine; first: boolean; onQuantity: (quantity: number) => void }) {
   const href = `/p/${l.productSlug}?variant=${l.variantId}`;
   const step = "grid size-11 place-items-center hover:bg-plate disabled:opacity-40";
   return (
-    <li className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 py-5 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:gap-x-6">
-      <Link href={href} aria-hidden tabIndex={-1}><Plate src={l.imageUrl} alt="" sizes="112px" className="aspect-4/5" /></Link>
+    <li className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 py-6 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:gap-x-6">
+      <Link href={href} aria-hidden tabIndex={-1}><Plate src={l.imageUrl} alt="" priority={first} sizes="128px" className="aspect-4/5" /></Link>
       <div className="min-w-0">
-        <h2 className="text-base leading-snug font-semibold [font-stretch:100%]"><Link href={href} className="hover:underline">{l.productName}</Link></h2>
+        <h2 className="text-base leading-snug font-medium"><Link href={href} className="hover:underline">{l.productName}</Link></h2>
         {l.label && <p className="text-sm text-muted">{l.label}</p>}
         <Price price={l.unitPrice} mrp={l.mrp} />
         {lineBlocked(l) && <p className="text-sm font-medium text-danger">{l.sellable ? "Sold out" : "No longer sold"}</p>}

@@ -55,7 +55,7 @@ function AddForm({ product: p, close }: { product: AdminProduct; close: () => vo
 
   return (
     <form noValidate aria-labelledby="add-variants" className="mt-6 rounded-sm bg-plate p-4 md:p-6" onSubmit={(e) => { e.preventDefault(); if (!add.isPending) submit(); }}>
-      <h3 id="add-variants" className="text-base [font-stretch:100%]">Add variants</h3>
+      <h3 id="add-variants" className="text-base">Add variants</h3>
       <div className="mt-4 flex flex-wrap items-start gap-3">
         {p.options.length > 1 && (
           <SelectField id="new-option" label="What is new" wrapClass="w-40" value={optionId} onChange={(e) => { setOptionId(Number(e.target.value)); setValue(""); setErrors({}); }}>

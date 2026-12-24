@@ -23,20 +23,20 @@ export default async function SellerOrder({ params }: { params: Promise<{ shop: 
         <p className="w-full text-muted [overflow-wrap:anywhere]">{o.customerEmail}, {dateTime(o.createdAt)}</p>
       </header>
       <div className="mt-6"><OrderActions orderId={o.id} status={o.status} paymentMethod={o.paymentMethod} /></div>
-      <div className="mt-10 grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <section aria-labelledby="items">
+      <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <section aria-labelledby="items" className="panel p-5 sm:p-7">
           <h2 id="items" className="text-xl">Items to pack</h2>
-          <ul role="list" className="num mt-4 divide-y divide-line border-y border-line">
+          <ul role="list" className="num mt-4 divide-y divide-line border-t border-line">
             {o.lines.map((l) => (
               <li key={l.variantId} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] gap-3 py-4">
                 <strong>{l.quantity} ×</strong><span><span className="font-semibold">{l.productName}</span><span className="block text-sm text-muted">{l.variantLabel}</span></span><span>{money(Math.round(l.unitPrice * 100) * l.quantity / 100)}</span>
               </li>
             ))}
           </ul>
-          <p className="num mt-4 flex justify-between text-lg font-semibold"><span>{cashDue(o) ? "Collect on delivery" : "Total"}</span><span>{money(o.total)}</span></p>
+          <p className="num flex justify-between border-t border-line pt-4 text-lg font-semibold"><span>{cashDue(o) ? "Collect on delivery" : "Total"}</span><span>{money(o.total)}</span></p>
         </section>
         {a && (
-          <section aria-labelledby="ship-to">
+          <section aria-labelledby="ship-to" className="panel self-start p-5 sm:p-7">
             <h2 id="ship-to" className="text-xl">Deliver to</h2>
             <address className="mt-3 not-italic [overflow-wrap:anywhere]">
               {[a.fullName, a.line1, a.line2, `${a.city} ${a.pincode}`, a.state].filter(Boolean).map((t, i) => <span key={i} className="block">{t}</span>)}

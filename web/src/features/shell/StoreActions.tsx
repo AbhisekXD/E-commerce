@@ -8,10 +8,12 @@ import { isBuyer, isPlatformAdmin, sellerRole, useUser, type User as Person } fr
 import { useAddAfterSignIn, useCart } from "@/features/cart";
 import { useNotifications, useNotificationStream } from "@/features/notifications";
 import type { Category } from "@/shared/api/types";
+import { cx } from "@/shared/lib/cx";
 import { plural } from "@/shared/lib/format";
 import { signOut } from "@/shared/lib/sign-out";
 
-const icon = "relative grid size-11 place-items-center rounded-sm hover:bg-white/15";
+const icon = "relative grid size-11 place-items-center rounded-sm hover:bg-plate";
+const labelled = "relative inline-flex min-h-11 items-center gap-2 rounded-sm px-2 hover:bg-plate";
 
 function accountLinks(user: Person): { href: string; label: string; icon: ReactNode }[] {
   const size = "size-5 shrink-0";
@@ -41,12 +43,12 @@ export function StoreActions() {
     <div className="flex items-center sm:gap-1">
       {user === undefined && <span className="hidden h-11 w-24 sm:block" aria-hidden />}
       {/* Plain links: these leave the site, so they must not be prefetched. */}
-      {user === null && <a href={`/login?next=${next}`} className="inline-flex min-h-11 items-center gap-2 rounded-sm px-2 font-semibold hover:bg-white/15 sm:px-3"><User aria-hidden className="size-5" /><span className="max-sm:sr-only">Sign in</span></a>}
+      {user === null && <a href={`/login?next=${next}`} className={labelled}><User aria-hidden className="size-5" /><span className="max-sm:sr-only">Sign in</span></a>}
       {user && (
         <DropdownMenu.Root modal={false}>
-          <DropdownMenu.Trigger className="relative inline-flex min-h-11 items-center gap-2 rounded-sm px-2 font-semibold hover:bg-white/15 sm:px-3">
+          <DropdownMenu.Trigger className={labelled}>
             <User aria-hidden className="size-5" />
-            {unread && <span className="absolute top-2 left-5 size-2.5 rounded-full border border-white bg-marigold"><span className="sr-only">Unread notifications</span></span>}
+            {unread && <span className="absolute top-2 left-5 size-2.5 rounded-full border border-white bg-danger"><span className="sr-only">Unread notifications</span></span>}
             <span className="max-w-32 truncate max-sm:sr-only">{user.name ?? "Account"}</span>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
@@ -62,10 +64,10 @@ export function StoreActions() {
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       )}
-      {(user === null || isBuyer(user)) && <Link href="/wishlist" prefetch={false} aria-label="Wishlist" className={`${icon} max-sm:hidden`}><Heart aria-hidden className="size-5" /></Link>}
-      <Link href="/cart" aria-label={count ? `Cart, ${plural(count, "item")}` : "Cart"} className={icon}>
-        <ShoppingBag aria-hidden className="size-6" />
-        {count > 0 && <span data-testid="cart-count" className="num absolute top-0.5 right-0 grid h-5 min-w-5 place-items-center rounded-full bg-marigold px-1 text-xs font-bold text-ink">{count > 99 ? "99+" : count}</span>}
+      {(user === null || isBuyer(user)) && <Link href="/wishlist" prefetch={false} aria-label="Wishlist" className={cx(labelled, "max-sm:hidden")}><Heart aria-hidden className="size-5" /></Link>}
+      <Link href="/cart" aria-label={count ? `Cart, ${plural(count, "item")}` : "Cart"} className={labelled}>
+        <ShoppingBag aria-hidden className="size-5" />
+        {count > 0 && <span data-testid="cart-count" className="num absolute top-0.5 left-5 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-xs font-semibold text-white">{count > 99 ? "99+" : count}</span>}
       </Link>
     </div>
   );
@@ -81,9 +83,9 @@ export function Sheet({ label, children, ...trigger }: { label: string; children
       <Dialog.Trigger {...trigger} aria-label={label}><Menu aria-hidden className="size-6" /></Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="anim-fade fixed inset-0 z-40 bg-ink/55" />
-        <Dialog.Content aria-describedby={undefined} className="anim-sheet fixed inset-y-0 left-0 z-40 w-[min(20rem,85vw)] overflow-y-auto bg-white p-4 text-ink">
+        <Dialog.Content aria-describedby={undefined} className="anim-sheet fixed inset-y-0 left-0 z-40 w-[min(20rem,85vw)] overflow-y-auto bg-white p-4 text-ink shadow-float">
           <div className="mb-2 flex items-center justify-between">
-            <Dialog.Title className="px-3 text-lg">{label}</Dialog.Title>
+            <Dialog.Title className="px-3 text-xl">{label}</Dialog.Title>
             <Dialog.Close aria-label="Close" className="grid size-11 place-items-center rounded-sm hover:bg-plate"><X aria-hidden className="size-5" /></Dialog.Close>
           </div>
           {children(() => setOpen(false))}
@@ -99,7 +101,7 @@ export function MobileMenu({ categories }: { categories: Category[] }) {
       {(close) => (
         <nav aria-label="Categories">
           <ul role="list">
-            {[{ href: "/", name: "Home" }, ...categories.map((c) => ({ href: `/c/${c.id}`, name: c.name }))].map((l) => (
+            {[{ href: "/", name: "Home" }, { href: "/search", name: "All products" }, ...categories.map((c) => ({ href: `/c/${c.id}`, name: c.name }))].map((l) => (
               <li key={l.href}><Link href={l.href} onClick={close} className="flex min-h-12 items-center rounded-sm px-3 text-lg hover:bg-plate">{l.name}</Link></li>
             ))}
           </ul>

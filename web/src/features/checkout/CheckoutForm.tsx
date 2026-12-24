@@ -8,7 +8,7 @@ import { lineBlocked, useCart } from "@/features/cart";
 import { MethodPicker, pay, useMethodChoice } from "@/features/payments";
 import { ApiError, errorText } from "@/shared/api/errors";
 import { listed, money } from "@/shared/lib/format";
-import { Button, buttonClass, Empty, Notice, SelectField, Skeletons, TextField, toast } from "@/shared/ui";
+import { Button, buttonClass, Empty, Notice, Plate, SelectField, Skeletons, TextField, toast } from "@/shared/ui";
 import { addressSchema, states, type AddressInput, type AddressOutput } from "./schema";
 import { usePlaceOrder } from "./usePlaceOrder";
 
@@ -59,7 +59,7 @@ export function CheckoutForm({ shopName, defaultName }: { shopName: string; defa
   const field = (name: FieldPath<AddressInput>) => ({ ...register(name), id: name, error: errors[name]?.message });
 
   return (
-    <form onSubmit={(e) => { if (finishing) e.preventDefault(); else void submit(e); }} noValidate className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <form onSubmit={(e) => { if (finishing) e.preventDefault(); else void submit(e); }} noValidate className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_25rem]">
       <div className="max-w-2xl space-y-10">
         <section aria-labelledby="address">
           <h2 id="address" className="text-xl">Delivery address</h2>
@@ -81,11 +81,12 @@ export function CheckoutForm({ shopName, defaultName }: { shopName: string; defa
           <MethodPicker value={method} onChange={setMethod} />
         </section>
       </div>
-      <section aria-labelledby="your-order" className="self-start lg:sticky lg:top-6">
+      <section aria-labelledby="your-order" className="self-start rounded-lg bg-canvas p-5 sm:p-7 lg:sticky lg:top-24">
         <h2 id="your-order" className="text-xl">Your order</h2>
         <ul role="list" className="num mt-4 space-y-3">
           {lines.map((l) => (
-            <li key={l.variantId} className="flex justify-between gap-4">
+            <li key={l.variantId} className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-4">
+              <Plate src={l.imageUrl} alt="" sizes="56px" className="aspect-square" />
               <span className="min-w-0">{l.productName}<span className="block text-sm text-muted">{listed(l.label, `quantity ${l.quantity}`)}</span></span>
               <span>{money(l.lineTotal)}</span>
             </li>
@@ -94,7 +95,7 @@ export function CheckoutForm({ shopName, defaultName }: { shopName: string; defa
         <p className="num mt-4 flex justify-between border-t border-line pt-4 text-lg font-semibold"><span>Total</span><span>{money(subtotal)}</span></p>
         {queued && <Notice tone="brand" className="mt-4">Many people are checking out right now. Keep this page open; your order goes through as soon as there is room.</Notice>}
         {failure && <Notice tone="danger" className="mt-4">{failure}</Notice>}
-        <Button type="submit" busy={finishing} disabled={!method} className="mt-5 min-h-13 w-full text-lg">Place order</Button>
+        <Button type="submit" busy={finishing} disabled={!method} className="mt-5 min-h-13 w-full">Place order</Button>
       </section>
     </form>
   );

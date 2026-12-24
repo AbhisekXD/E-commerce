@@ -15,7 +15,7 @@ import { fileProblem, IMAGE_TYPES, uploadImage } from "./upload";
 
 export function ProductEditor({ product, categories }: { product: AdminProduct; categories: Category[] }) {
   return (
-    <div className="space-y-14">
+    <div className="max-w-5xl space-y-5">
       {/* The version is the key: after a save the form starts again from what the API stored. */}
       <Details key={product.version} product={product} categories={categories} />
       <Photos product={product} />
@@ -55,7 +55,7 @@ function Details({ product: p, categories }: { product: AdminProduct; categories
     onSuccess: () => { toast.ok("Changes saved"); router.refresh(); },
   });
   return (
-    <form noValidate className="max-w-3xl space-y-5" onSubmit={(e) => {
+    <form noValidate className="panel space-y-5 p-5 sm:p-7" onSubmit={(e) => {
       e.preventDefault();
       const missing = form.name.trim().length < 2;
       setNameError(missing ? "Enter a name" : undefined);
@@ -91,7 +91,7 @@ function Photos({ product: p }: { product: AdminProduct }) {
   const pictured = p.options.flatMap((o) => o.values.filter((v) => v.swatch ?? of(v.id).length > 0));
   const groups = [{ id: null as number | null, label: "All variants" }, ...pictured.map((v) => ({ id: v.id, label: v.value }))];
   return (
-    <section aria-labelledby="photos">
+    <section aria-labelledby="photos" className="panel p-5 sm:p-7">
       <h2 id="photos" className="text-xl">Photos</h2>
       <p className="mt-1 text-muted">Photos of a colour appear when a buyer picks that colour. JPEG, PNG, WebP or AVIF, up to 10 MB.</p>
       <div className="mt-5 space-y-6">
@@ -99,7 +99,7 @@ function Photos({ product: p }: { product: AdminProduct }) {
           const busy = upload.isPending && upload.variables.valueId === g.id;
           return (
             <div key={g.id ?? "all"}>
-              <h3 className="mb-2 text-base [font-stretch:100%]">{g.label}</h3>
+              <h3 className="mb-2 text-base">{g.label}</h3>
               <div className="flex flex-wrap items-center gap-3">
                 {of(g.id).map((image, i) => {
                   const name = `${g.label}, photo ${i + 1}`;
@@ -134,9 +134,9 @@ function Photos({ product: p }: { product: AdminProduct }) {
 function Variants({ product: p }: { product: AdminProduct }) {
   const names = new Map(p.options.flatMap((o) => o.values.map((v) => [v.id, v.value] as const)));
   return (
-    <section aria-labelledby="variants">
+    <section aria-labelledby="variants" className="panel p-5 sm:p-7">
       <h2 id="variants" className="text-xl">Prices</h2>
-      <ul role="list" className="mt-4 divide-y divide-line border-y border-line">
+      <ul role="list" className="mt-4 divide-y divide-line border-t border-line">
         {p.variants.map((v) => <VariantRow key={`${v.id}-${v.version}`} variant={v} label={v.optionValueIds.map((id) => names.get(id)).join(" / ") || "Single item"} />)}
       </ul>
       <AddVariants key={p.variants.length} product={p} />
@@ -153,7 +153,7 @@ function Remove({ product: p }: { product: AdminProduct }) {
     onSettled: () => setAsking(false),
   });
   return (
-    <section aria-labelledby="delete" className="max-w-3xl border-t border-line pt-8">
+    <section aria-labelledby="delete" className="panel p-5 sm:p-7">
       <h2 id="delete" className="text-xl">Delete product</h2>
       <p className="mt-1 mb-5 text-muted">Orders that contain it stay as they are. To take it off sale for a while, untick "Show in the shop" instead.</p>
       <Button tone="danger" onClick={() => setAsking(true)}><Trash2 aria-hidden className="size-5" />Delete product</Button>
@@ -182,7 +182,7 @@ function VariantRow({ variant: v, label }: { variant: AdminVariant; label: strin
   return (
     <li className="py-4">
       <form noValidate onSubmit={(e) => { e.preventDefault(); if (!save.isPending) submit(); }} className="grid grid-cols-2 items-start gap-3 md:grid-cols-[minmax(10rem,1fr)_7rem_7rem_7.5rem_auto] md:gap-4">
-        <div className="col-span-2 md:col-span-1 md:pt-5"><h3 className="text-base [font-stretch:100%]">{label}</h3><p className="text-sm text-muted [overflow-wrap:anywhere]">{v.sku}, {number(v.stock)} in stock</p></div>
+        <div className="col-span-2 md:col-span-1 md:pt-5"><h3 className="text-base">{label}</h3><p className="text-sm text-muted [overflow-wrap:anywhere]">{v.sku}, {number(v.stock)} in stock</p></div>
         <TextField id={`price-${v.id}`} label="Price" inputMode="decimal" value={form.price} error={errors.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
         <TextField id={`mrp-${v.id}`} label="MRP" inputMode="decimal" value={form.mrp} error={errors.mrp} onChange={(e) => setForm({ ...form, mrp: e.target.value })} />
         <label className="flex min-h-11 items-center gap-3 md:mt-7"><input type="checkbox" className="size-5" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />On sale</label>

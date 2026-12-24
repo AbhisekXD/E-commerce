@@ -28,7 +28,7 @@ export function OrderHistory() {
         {all.map((o) => (
           <li key={o.id} className="relative grid gap-x-6 gap-y-1 py-5 hover:bg-plate/50 sm:grid-cols-[minmax(0,1fr)_auto_7rem] sm:items-center">
             <div className="min-w-0">
-              <h2 className="text-base font-semibold [font-stretch:100%]"><Link href={`/account/orders/${o.id}`} className="after:absolute after:inset-0 hover:underline">Order {o.id}</Link></h2>
+              <h2 className="text-base font-semibold"><Link href={`/account/orders/${o.id}`} className="after:absolute after:inset-0 hover:underline">Order {o.id}</Link></h2>
               <p className="text-sm text-muted">{date(o.createdAt)}, {plural(o.lines.reduce((n, l) => n + l.quantity, 0), "item")}</p>
               <p className="truncate text-sm text-muted">{o.lines.map((l) => l.productName).join(", ")}</p>
             </div>

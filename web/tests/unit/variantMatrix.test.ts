@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choose, findVariant, imagesFor, isValueAvailable, selectionFor, swatchFor } from "@/features/catalog/variantMatrix";
+import { choose, findVariant, imagesFor, isValueAvailable, selectionFor } from "@/features/catalog/variantMatrix";
 import { tshirt } from "./fixtures";
 
 describe("variant matrix", () => {
@@ -25,6 +25,5 @@ describe("variant matrix", () => {
     const page = { ...tshirt, content: { description: null, attributes: null, images: ["all"], imagesByOptionValue: { "32": ["blue"] } } };
     expect(imagesFor(page, { 1: 12, 2: 32 })).toEqual(["blue"]);
     expect(imagesFor(page, { 1: 12, 2: 31 })).toEqual(["all"]);
-    expect(swatchFor(page, { 1: 12, 2: 32 })).toBe("#1976d2");
   });
 });

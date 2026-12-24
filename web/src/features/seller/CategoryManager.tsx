@@ -30,9 +30,9 @@ export function CategoryManager({ categories }: { categories: Category[] }) {
       </form>
       {categories.length === 0
         ? <Empty title="No categories yet">Add the first one above. Products need a category.</Empty>
-        : <ul role="list" className="mt-8 divide-y divide-line border-y border-line">
+        : <ul role="list" className="mt-6 panel divide-y divide-line overflow-hidden">
             {categories.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center gap-2 py-2">
+              <li key={c.id} className="flex flex-wrap items-center gap-2 py-2 pr-2 pl-4 sm:pl-5">
                 <span className="min-w-0 flex-1 basis-40 font-medium [overflow-wrap:anywhere]">{c.name}</span>
                 <Button tone="quiet" className="px-3" aria-label={`Rename ${c.name}`} onClick={() => setRenaming(c)}>Rename</Button>
                 <Button tone="quiet" className="px-3 text-danger" aria-label={`Delete ${c.name}`} onClick={() => setRemoving(c)}>Delete</Button>

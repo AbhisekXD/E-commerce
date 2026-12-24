@@ -26,6 +26,9 @@ Needs Docker, JDK 25 and Node 22 or newer.
    TEST_USER_PASSWORD=<password> node --env-file=.env scripts/seed-demo.mjs
    ```
 
+   Add `--fresh` to replace demo products that already exist. The photos are from Unsplash; sources are in
+   `scripts/demo-photos/CREDITS.md`.
+
 | Who | Where | Local test user |
 | --- | --- | --- |
 | Visitor | http://shop-a.localhost:3000, http://shop-b.localhost:3000 | none |

@@ -45,11 +45,3 @@ export function imagesFor(page: ProductPage, sel: Selection): string[] {
   }
   return content?.images ?? [];
 }
-
-export function swatchFor(page: ProductPage, sel: Selection): string | null {
-  for (const o of page.options) {
-    const swatch = o.values.find((v) => v.id === sel[o.id])?.swatch;
-    if (swatch) return swatch;
-  }
-  return null;
-}

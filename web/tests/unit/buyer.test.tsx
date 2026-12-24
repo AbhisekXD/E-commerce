@@ -23,7 +23,7 @@ const stock = http.get(api("/products/501/stock"), () => ok({}));
 const noList = http.get(api("/wishlist"), () => ok([]));
 const ticket = http.post(url("/api/live/ticket"), () => new Response(null, { status: 204 }) as never);
 const methods = (...m: string[]) => http.get(api("/payments/methods"), () => ok(m));
-const view = <ProductView page={tshirt} shopId="s1">About</ProductView>;
+const view = <ProductView page={tshirt} crumbs={null} shopId="s1">About</ProductView>;
 
 describe("product page", () => {
   it("adds the chosen variant", async () => {
@@ -73,10 +73,11 @@ describe("product page", () => {
 describe("listing", () => {
   it("shows price, discount and stock state", () => {
     show(<ProductGrid products={[{ id: 1, slug: "a", name: "Kurta", categoryId: 1, minPrice: 500, maxPrice: 600, mrp: 1000, imageUrl: null, stock: "OUT_OF_STOCK" }, { id: 2, slug: "b", name: "Stole", categoryId: 1, minPrice: 5, maxPrice: 5, mrp: null, imageUrl: null, stock: "LOW_STOCK" }]} />);
-    const kurta = screen.getByRole("link", { name: /Kurta/ });
-    expect(kurta).toHaveAttribute("href", "/p/a");
-    expect(kurta).toHaveTextContent(/From ₹500.*50% off.*Sold out/);
-    expect(screen.getByRole("link", { name: /Stole/ })).toHaveTextContent("Only a few left");
+    expect(screen.getByRole("link", { name: "Kurta" })).toHaveAttribute("href", "/p/a");
+    const [kurta, stole] = screen.getAllByRole("listitem");
+    expect(kurta).toHaveTextContent(/Sold out.*From ₹500.*50% off/);
+    expect(stole).toHaveTextContent(/Only a few left.*Stole.*₹5/);
+    expect(stole).not.toHaveTextContent("From");
   });
   it("sorts through the URL", async () => {
     show(<SortMenu value="newest" />);

@@ -11,7 +11,7 @@ const described = (id: string, hint?: string, error?: string) =>
 function Wrap({ id, label, hint, error, hideLabel, wrapClass, optional, children }: Shared & { optional: boolean; children: ReactNode }) {
   return (
     <div className={cx("min-w-0", wrapClass)}>
-      <label htmlFor={id} className={hideLabel ? "sr-only" : "mb-1.5 block text-sm font-semibold"}>
+      <label htmlFor={id} className={hideLabel ? "sr-only" : "mb-1.5 block text-sm font-medium"}>
         {label}{optional && <span className="font-normal text-muted"> (optional)</span>}
       </label>
       {children}

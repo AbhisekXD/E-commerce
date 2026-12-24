@@ -12,7 +12,7 @@ const tones: Record<ButtonTone, string> = {
 const unless = (own: RegExp, className = "", standard: string) => (own.test(className) ? undefined : standard);
 
 export const buttonClass = (tone: ButtonTone = "primary", className?: string) => cx(
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-sm py-2 font-semibold whitespace-nowrap [&_svg]:shrink-0",
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-sm py-2 font-medium whitespace-nowrap [&_svg]:shrink-0",
   unless(/(^|\s)px-/, className, "px-5"), unless(/(^|\s)text-(sm|lg)/, className, "text-base"),
   "transition-colors duration-150 active:translate-y-px disabled:opacity-50 aria-disabled:opacity-50",
   tones[tone], className);

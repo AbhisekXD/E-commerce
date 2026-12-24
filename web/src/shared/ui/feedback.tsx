@@ -20,14 +20,14 @@ export function Notice({ tone = "neutral", children, className }: { tone?: Tone;
 }
 
 export function Tag({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={cx("inline-block rounded-sm px-2 py-0.5 text-sm font-semibold whitespace-nowrap", washes[tone])}>{children}</span>;
+  return <span className={cx("inline-block rounded-sm px-2 py-0.5 text-sm font-medium whitespace-nowrap", washes[tone])}>{children}</span>;
 }
 
 export function Empty({ title, children, action, level: H = "h2" }: { title: string; children?: ReactNode; action?: ReactNode; level?: "h1" | "h2" }) {
   return (
-    <div className="max-w-xl py-10">
-      <H className="text-xl">{title}</H>
-      {children && <div className="mt-2 text-muted">{children}</div>}
+    <div className="border-t border-line py-10 sm:py-14">
+      <H className="text-2xl">{title}</H>
+      {children && <div className="mt-3 max-w-xl text-muted">{children}</div>}
       {action && <div className="mt-6 flex flex-wrap gap-3">{action}</div>}
     </div>
   );

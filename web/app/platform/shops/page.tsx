@@ -16,10 +16,10 @@ export default async function Shops({ searchParams }: { searchParams: Promise<Re
       <div className="flex flex-wrap items-center justify-between gap-4"><h1 className="text-2xl">Shops</h1><CreateShop /></div>
       {list.items.length === 0
         ? <Empty title="No shops yet">Create the first shop to get started.</Empty>
-        : <ul role="list" className="mt-6 divide-y divide-line border-y border-line">
+        : <ul role="list" className="mt-6 panel divide-y divide-line overflow-hidden">
             {list.items.map((s) => (
-              <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 py-4 md:grid-cols-[minmax(0,1fr)_7rem_9rem_6rem_5.5rem]">
-                <div className="min-w-0"><h2 className="text-base [font-stretch:100%] [overflow-wrap:anywhere]">{s.name}</h2><p className="text-sm text-muted">{s.slug}</p></div>
+              <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 px-4 py-4 sm:px-5 md:grid-cols-[minmax(0,1fr)_7rem_9rem_6rem_5.5rem]">
+                <div className="min-w-0"><h2 className="text-base [overflow-wrap:anywhere]">{s.name}</h2><p className="text-sm text-muted">{s.slug}</p></div>
                 <p className="max-md:hidden">{planLabel(s.plan)}</p>
                 <p className="num text-sm text-muted max-md:order-last max-md:col-span-2"><span className="md:hidden">{planLabel(s.plan)} plan, since </span>{date(s.createdAt)}</p>
                 <div className="max-md:order-3"><Tag tone={s.status === "ACTIVE" ? "ok" : "neutral"}>{s.status === "ACTIVE" ? "Open" : "Closed"}</Tag></div>

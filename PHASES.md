@@ -11,7 +11,7 @@ Status: TODO, WIP, DONE (all gates green), PARTIAL (what is missing is listed un
 | 4. Events | outbox, Kafka relay and consumers, Mongo, Elasticsearch, cache, Bloom, V6-V7 | DONE | part of the final 205 unit, 130 integration, 0 failures | Live on compose: every outbox event published, all photos resized, a search with a typo finds the product and the other shop does not see it |
 | 5. Selling | cart, wishlist, stock gate, checkout, orders, payments, webhooks, V8-V10 | PARTIAL | 171 unit, 93 integration in total, 0 failures | `./mvnw verify` BUILD SUCCESS, coverage gate met. 200 buyers, 50 units: 50 orders, 150 refused, stock 0. The declined-attempt change after that was checked with the order, payment and concurrency tests only |
 | 6. Edge of the API | realtime SSE service, rate limits, bulkheads, OpenAPI, Postman | DONE | API: part of the final numbers. Realtime: 15 unit, 7 integration, 0 failures | `shop-realtime` verify BUILD SUCCESS. Postman flow through Newman: 9 of 9 checks |
-| 7. Web | Next.js: public pages, buyer account, seller area, platform admin | DONE | 107 unit, 37 browser tests on mock data, 3 real login, 3 on the running system | Lint, types and production build clean. On the running system: an order from search to delivery, a seller's product with photo, a new shop opened and closed. Looked at by eye: home, category and product pages, seller overview, products and orders |
+| 7. Web | Next.js: public pages, buyer account, seller area, platform admin | DONE | 114 unit, 37 browser tests on mock data; before the redesign also 3 real login, 3 on the running system | Lint, types and production build clean. On the running system: an order from search to delivery, a seller's product with photo, a new shop opened and closed. After the redesign: the pages of all roles, except the join page, looked at by eye on desktop and phone, on the running system |
 | 8. Operations | k3s manifests, sizing, CI, k6 | PARTIAL | | All three images build and start. A k3s 1.31 API server accepted the manifests in a dry run |
 
 Final backend run on 2026-12-24: `./mvnw verify` BUILD SUCCESS, 205 unit and 130 integration tests, 0 failures, coverage gate met.
@@ -51,6 +51,8 @@ Chosen during the build, open to change:
 | Server size | 16 GB instead of 8 GB | the full stack needs about 13 GB |
 | Deleted products | the rows stay, hidden, with slug and SKUs freed | orders and stock records refer to them |
 | Stock after a refund | automatic when the goods never left; after delivery the seller ticks a box | only the seller knows whether returned goods can be sold |
+| Web design | photographs on white, one green for actions, plain type (`web/DESIGN.md`) | the owner found the first design too basic and the second one machine-made |
+| Demo products | remade with 22 Unsplash photos, approved by the owner; the old ones are soft-deleted | drawings looked artificial |
 | Live streams | `/live` on each shop's own host | no cross-origin requests |
 
 ## Open points

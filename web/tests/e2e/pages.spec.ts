@@ -63,9 +63,9 @@ for (const p of pages) {
       await page.goto(p.path.replace("latest", String(latest)));
       await expect(page.getByRole("heading", { level: 1 })).toContainText(p.ready);
       await expect(page.locator(".skeleton")).toHaveCount(0);
-      // Lazy pictures load when they are scrolled into view.
+      // Lazy pictures load when they are scrolled into view; those hidden at this width never do.
       await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); } window.scrollTo(0, 0); });
-      await expect.poll(() => page.evaluate(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0)), { timeout: 20_000 }).toBe(true);
+      await expect.poll(() => page.evaluate(() => [...document.images].filter((i) => i.getClientRects().length > 0).every((i) => i.complete && i.naturalWidth > 0)), { timeout: 20_000 }).toBe(true);
       await page.screenshot({ path: `test-results/shots/${p.name}-${width}.png`, fullPage: true });
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `overflow at ${width}`).toBe(0);
       if (width === 360 || width === 1280) {

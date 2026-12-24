@@ -8,7 +8,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
   return (
     <>
       <StoreHeader shop={shop} categories={categories} />
-      <main id="main" tabIndex={-1} className="shell flex-1 pt-8 pb-20 outline-none lg:pt-10">{children}</main>
+      <main id="main" tabIndex={-1} className="flex-1 outline-none">{children}</main>
       <StoreFooter shop={shop} categories={categories} />
     </>
   );

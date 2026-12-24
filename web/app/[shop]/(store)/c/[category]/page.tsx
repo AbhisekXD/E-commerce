@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ProductGrid, SortMenu } from "@/features/catalog";
+import { ListingHead, ProductGrid, SortMenu } from "@/features/catalog";
 import { catalogApi, toSort } from "@/features/catalog/server";
 import { plural } from "@/shared/lib/format";
 import { first, pageNumber, query } from "@/shared/lib/url";
-import { Empty, Pager } from "@/shared/ui";
+import { Crumbs, Empty, Pager } from "@/shared/ui";
 
 type Props = { params: Promise<{ shop: string; category: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -25,15 +25,14 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const page = pageNumber(search.page);
   const list = await catalogApi.products(shop, { category: category.id, page, size: 24, sort });
   return (
-    <>
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div><h1 className="text-2xl">{category.name}</h1><p className="num mt-1 text-muted">{plural(list.totalItems, "product")}</p></div>
+    <div className="shell pt-5 pb-20 lg:pt-6 lg:pb-28">
+      <ListingHead title={category.name} count={plural(list.totalItems, "product")} crumbs={<Crumbs trail={[{ href: "/", label: "Home" }]} here={category.name} />}>
         {list.totalItems > 1 && <SortMenu value={sort} />}
-      </div>
+      </ListingHead>
       {list.items.length > 0
         ? <ProductGrid products={list.items} eager={4} heading="h2" />
         : <Empty title="Nothing in this category yet">New products are added here as they arrive.</Empty>}
       <Pager page={list.page} totalPages={list.totalPages} href={(p) => `/c/${category.id}${query({ sort: sort === "newest" ? undefined : sort, page: p > 1 ? p : undefined })}`} />
-    </>
+    </div>
   );
 }

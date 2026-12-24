@@ -1,23 +1,36 @@
 import Link from "next/link";
-import type { PlatformSummary } from "@/shared/api/types";
-import { money, number } from "@/shared/lib/format";
+import type { Page, PlatformShop, PlatformSummary } from "@/shared/api/types";
+import { date, money, number } from "@/shared/lib/format";
 import { sessionApi } from "@/shared/server/api";
 import { requirePlatform } from "@/shared/server/session";
-import { buttonClass } from "@/shared/ui";
+import { buttonClass, Figures, Tag } from "@/shared/ui";
 
 export default async function PlatformHome() {
   const session = await requirePlatform("/platform");
-  const s = await sessionApi<PlatformSummary>(session, null, "/api/platform/summary");
-  const facts = [
-    ["Open shops", `${number(s.activeShops)} of ${number(s.shops)}`], ["Orders today, all shops", number(s.ordersToday)], ["Revenue today, all shops", money(s.revenueToday)],
-  ];
+  const [s, shops] = await Promise.all([
+    sessionApi<PlatformSummary>(session, null, "/api/platform/summary"),
+    sessionApi<Page<PlatformShop>>(session, null, "/api/platform/tenants?page=0&size=5"),
+  ]);
   return (
     <>
-      <h1 className="text-2xl">Overview</h1>
-      <dl className="mt-6 max-w-2xl divide-y divide-line border-y border-line">
-        {facts.map(([k, v]) => <div key={k} className="flex flex-wrap items-baseline justify-between gap-x-6 py-4"><dt>{k}</dt><dd className="num text-xl font-semibold">{v}</dd></div>)}
-      </dl>
-      <Link href="/platform/shops" className={buttonClass("primary", "mt-8")}>Manage shops</Link>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4"><h1 className="text-2xl">Overview</h1><Link href="/platform/shops" className={buttonClass()}>Manage shops</Link></div>
+      <Figures items={[
+        { label: "Open shops", value: `${number(s.activeShops)} of ${number(s.shops)}` },
+        { label: "Orders today, all shops", value: number(s.ordersToday) }, { label: "Revenue today, all shops", value: money(s.revenueToday) },
+      ]} />
+      {shops.items.length > 0 && (
+        <section aria-labelledby="shops" className="panel mt-5 overflow-hidden">
+          <h2 id="shops" className="px-5 pt-5 pb-3 text-lg sm:px-6">Shops</h2>
+          <ul role="list" className="divide-y divide-line border-t border-line">
+            {shops.items.map((x) => (
+              <li key={x.id} className="flex items-center justify-between gap-4 px-5 py-3 sm:px-6">
+                <div className="min-w-0"><p className="truncate font-medium">{x.name}</p><p className="num text-sm text-muted">{x.slug}, since {date(x.createdAt)}</p></div>
+                <Tag tone={x.status === "ACTIVE" ? "ok" : "neutral"}>{x.status === "ACTIVE" ? "Open" : "Closed"}</Tag>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }

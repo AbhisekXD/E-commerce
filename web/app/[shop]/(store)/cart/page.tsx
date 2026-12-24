@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { CartView } from "@/features/cart";
+import { StorePage } from "@/shared/ui";
 
 export const metadata: Metadata = { title: "Cart", robots: { index: false } };
 
 export default function CartPage() {
-  return <><h1 className="mb-7 text-2xl">Cart</h1><CartView /></>;
+  return <StorePage title="Cart"><CartView /></StorePage>;
 }

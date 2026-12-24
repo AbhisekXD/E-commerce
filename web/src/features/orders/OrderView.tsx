@@ -69,8 +69,8 @@ export function OrderView({ initial, shopName, visit }: { initial: Order; shopNa
 
       <Progress order={order} />
 
-      <div className="mt-10 grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <section aria-labelledby="items">
+      <div className="mt-10 grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_23rem]">
+        <section aria-labelledby="items" className="min-w-0">
           <h2 id="items" className="text-xl">Items</h2>
           <ul role="list" className="num mt-4 divide-y divide-line border-y border-line">
             {order.lines.map((l) => (
@@ -83,7 +83,7 @@ export function OrderView({ initial, shopName, visit }: { initial: Order; shopNa
           <p className="num mt-4 flex justify-between text-lg font-semibold"><span>Total</span><span>{money(order.total)}</span></p>
         </section>
         {/* An unpaid order needs one thing from the buyer, so on a phone that comes before the item list. */}
-        <div className={cx("space-y-10", pending && !confirming && "max-lg:order-first")}>
+        <div className={cx("space-y-8 self-start rounded-lg bg-canvas p-5 sm:p-7", pending && !confirming && "max-lg:order-first")}>
           {pending && !confirming && <PayPanel order={order} shopName={shopName} onOutcome={(o) => { setOutcome(o); void qc.invalidateQueries({ queryKey: ["orders"] }); }} />}
           {order.shippingAddress && (
             <section aria-labelledby="deliver-to">
