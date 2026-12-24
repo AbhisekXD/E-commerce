@@ -57,7 +57,9 @@ function Start-Part([string]$name, [string]$file, [string[]]$arguments, [string]
     -RedirectStandardOutput (Join-Path $run "$name.log") -RedirectStandardError (Join-Path $run "$name.err.log")
   [pscustomobject]@{ id = $p.Id; started = $p.StartTime.ToString('o') }
 }
-$sockets = '-Djdk.net.unixdomain.tmpdir=.run'
+# Java's internal Unix sockets fail now and then on Windows ("Unable to establish loopback connection").
+# This folder must not exist: Java then uses TCP on 127.0.0.1 instead.
+$sockets = '-Djdk.net.unixdomain.tmpdir=.run/no-unix-sockets'
 $started = @(
   Start-Part 'api' $java @('-Xmx512m', $sockets, '-jar', '.run\shop.jar', '--spring.profiles.active=local') $root
   Start-Part 'realtime' $java @('-Xmx192m', $sockets, '-jar', '.run\realtime.jar') $root
