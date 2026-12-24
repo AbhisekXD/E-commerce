@@ -2,6 +2,7 @@ package com.shop.catalog.application;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.shop.catalog.domain.ProductOption;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -21,6 +22,7 @@ public final class ProductCommands {
 
   private static final int MAX_DESCRIPTION = 10_000;
   private static final String MIN_PRICE = "0.01";
+  static final int MAX_VARIANTS = 100;
   private static final int MAX_STOCK = 1_000_000;
 
   private ProductCommands() {
@@ -33,7 +35,7 @@ public final class ProductCommands {
       @NotBlank @Size(max = 200) String name,
       Long categoryId,
       @Size(max = 3) List<@NotNull @Valid Option> options,
-      @NotEmpty @Size(max = 100) List<@NotNull @Valid Variant> variants,
+      @NotEmpty @Size(max = MAX_VARIANTS) List<@NotNull @Valid Variant> variants,
       @Size(max = MAX_DESCRIPTION) String description,
       @Size(max = 50) Map<@NotBlank @Size(max = 60) String, @NotNull @Size(max = 500) String> attributes) {
 
@@ -43,7 +45,7 @@ public final class ProductCommands {
   }
 
   public record Option(@NotBlank @Size(max = 60) String name,
-      @NotEmpty @Size(max = 50) List<@NotNull @Valid OptionValue> values) {}
+      @NotEmpty @Size(max = ProductOption.MAX_VALUES) List<@NotNull @Valid OptionValue> values) {}
 
   /** Written as a plain string, or as an object when it has a colour swatch. */
   public record OptionValue(@NotBlank @Size(max = 60) String value,
@@ -71,6 +73,15 @@ public final class ProductCommands {
 
     public Variant {
       values = values == null ? Map.of() : values;
+    }
+  }
+
+  /** {@code options} lists the values that are new, under the names of options the product already has. */
+  public record AddVariants(@Size(max = 3) List<@NotNull @Valid Option> options,
+      @NotEmpty @Size(max = MAX_VARIANTS) List<@NotNull @Valid Variant> variants) {
+
+    public AddVariants {
+      options = options == null ? List.of() : options;
     }
   }
 

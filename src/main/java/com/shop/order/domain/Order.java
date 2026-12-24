@@ -31,6 +31,8 @@ import lombok.Singular;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Order extends TenantEntity {
 
+  private static final String CASH_ON_DELIVERY = "COD";
+
   @Column(nullable = false, updatable = false)
   private Long customerId;
 
@@ -82,10 +84,18 @@ public class Order extends TenantEntity {
 
   /** Changes only the status. Use OrderTransitions, which also handles stock, payment and events. */
   public void moveTo(OrderStatus target) {
-    if (!status.canMoveTo(target)) {
+    if (!status.canMoveTo(target) || !fitsPayment(target)) {
       throw new BusinessException("An order that is %s cannot become %s".formatted(status, target));
     }
     this.status = target;
+  }
+
+  /** Before the parcel leaves, cash has not been collected, so there is nothing to refund. Online money must go back. */
+  private boolean fitsPayment(OrderStatus target) {
+    if (status != OrderStatus.PAID) {
+      return true;
+    }
+    return target != (CASH_ON_DELIVERY.equals(paymentMethod) ? OrderStatus.REFUNDED : OrderStatus.CANCELLED);
   }
 
   public void paidWith(String method) {

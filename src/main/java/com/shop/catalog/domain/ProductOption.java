@@ -23,6 +23,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ProductOption extends TenantEntity {
 
+  public static final int MAX_VALUES = 50;
+
   @ManyToOne(fetch = FetchType.LAZY, optional = false)
   private Product product;
 
@@ -42,11 +44,15 @@ public class ProductOption extends TenantEntity {
     option.product = product;
     option.name = name.trim();
     option.position = (short) position;
-    for (OptionValueSpec spec : specs) {
-      Preconditions.check(option.values.stream().noneMatch(v -> v.getValue().equalsIgnoreCase(spec.value().trim())),
-          "%s has the value %s twice".formatted(name, spec.value()));
-      option.values.add(ProductOptionValue.of(option, spec, option.values.size()));
-    }
+    specs.forEach(option::addValue);
     return option;
+  }
+
+  /** The new value comes after the existing ones. */
+  public void addValue(OptionValueSpec spec) {
+    Preconditions.check(values.stream().noneMatch(v -> v.getValue().equalsIgnoreCase(spec.value().trim())),
+        "%s has the value %s twice".formatted(name, spec.value().trim()));
+    Preconditions.check(values.size() < MAX_VALUES, "%s can have at most %d values".formatted(name, MAX_VALUES));
+    values.add(ProductOptionValue.of(this, spec, values.size()));
   }
 }

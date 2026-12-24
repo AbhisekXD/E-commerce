@@ -84,7 +84,7 @@ class ProductChangesTest {
   @Test
   void imagesNeedAnExistingProductAndItsOwnOptionValue() {
     assertThatThrownBy(() -> changes.requireProduct(2L, null)).isInstanceOf(NotFoundException.class);
-    when(products.existsById(1L)).thenReturn(true);
+    when(products.existsByIdAndDeletedAtIsNull(1L)).thenReturn(true);
     changes.requireProduct(1L, null);
     assertThatThrownBy(() -> changes.requireProduct(1L, 5L)).isInstanceOf(BusinessException.class);
   }

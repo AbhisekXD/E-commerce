@@ -12,6 +12,7 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -46,6 +47,8 @@ public class ProductVariant extends TenantEntity {
   @Column(nullable = false, updatable = false)
   private String comboKey;
 
+  private Instant deletedAt;
+
   @ManyToMany
   @JoinTable(name = "variant_option_values",
       joinColumns = @JoinColumn(name = "variant_id"),
@@ -78,6 +81,11 @@ public class ProductVariant extends TenantEntity {
 
   public void setActive(boolean active) {
     this.active = active;
+  }
+
+  void delete(Instant now) {
+    this.active = false;
+    this.deletedAt = now;
   }
 
   /** "L / Red", in option order. Empty for a product without options. */

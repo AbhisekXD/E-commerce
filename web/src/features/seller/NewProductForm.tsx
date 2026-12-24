@@ -10,7 +10,8 @@ import { plural } from "@/shared/lib/format";
 import { slugify } from "@/shared/lib/url";
 import { Button, Notice, SelectField, TextArea, TextField, toast } from "@/shared/ui";
 import { AttributeRows } from "./AttributeRows";
-import { buildProduct, combinations, emptyVariant, MAX_COMBINATIONS, suggestSku, type DraftOption, type DraftVariant, type FormErrors, type ProductDraft } from "./productForm";
+import { buildProduct, combinations, emptyVariant, MAX_COMBINATIONS, type DraftOption, type DraftVariant, type FormErrors, type ProductDraft } from "./productForm";
+import { VariantFields } from "./VariantFields";
 
 const start: ProductDraft = { name: "", slug: "", categoryId: "", description: "", attributes: [], options: [], variants: {} };
 
@@ -100,27 +101,7 @@ export function NewProductForm({ categories }: { categories: Category[] }) {
         )}
         {combos.length <= MAX_COMBINATIONS && (
           <ul role="list" className="mt-5 divide-y divide-line border-y border-line">
-            {combos.map((c) => {
-              const v = row(c.key);
-              const id = (f: string) => `variant-${c.key}-${f}`;
-              const cell = (f: "price" | "mrp" | "stock", label: string) => (
-                <TextField id={id(f)} label={label} inputMode={f === "stock" ? "numeric" : "decimal"} value={v[f]} disabled={!v.include} error={errors[id(f)]} onChange={(e) => setRow(c.key, { [f]: e.target.value })} />
-              );
-              return (
-                <li key={c.key} className="py-4">
-                  <fieldset className="grid grid-cols-2 gap-3 md:grid-cols-[minmax(8rem,1.2fr)_minmax(9rem,1.6fr)_6.5rem_6.5rem_6rem] md:gap-4">
-                    <legend className="sr-only">{c.label}</legend>
-                    <div className="col-span-2 flex items-center md:col-span-1 md:pt-7">
-                      {combos.length > 1
-                        ? <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" className="size-5" checked={v.include} onChange={(e) => setRow(c.key, { include: e.target.checked })} />{c.label}</label>
-                        : <span className="font-semibold">{c.label}</span>}
-                    </div>
-                    <TextField id={id("sku")} label="Item code" wrapClass="col-span-2 md:col-span-1" placeholder={suggestSku(draft.slug, c)} value={v.sku} disabled={!v.include} error={errors[id("sku")]} onChange={(e) => setRow(c.key, { sku: e.target.value })} />
-                    {cell("price", "Price")}{cell("mrp", "MRP")}{cell("stock", "Stock")}
-                  </fieldset>
-                </li>
-              );
-            })}
+            {combos.map((c) => <VariantFields key={c.key} combo={c} value={row(c.key)} slug={draft.slug} errors={errors} optional={combos.length > 1} onChange={(p) => setRow(c.key, p)} />)}
           </ul>
         )}
       </section>

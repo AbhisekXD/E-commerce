@@ -43,8 +43,10 @@ public class StockReservation extends TenantEntity {
     return r;
   }
 
+  /** Held stock is settled once. Committed stock can still come back, also once. */
   public void moveTo(ReservationStatus target) {
-    if (status != ReservationStatus.HELD) {
+    boolean comesBack = status == ReservationStatus.COMMITTED && target == ReservationStatus.RELEASED;
+    if (status != ReservationStatus.HELD && !comesBack) {
       throw new IllegalStateException("Reservation is already " + status);
     }
     status = target;

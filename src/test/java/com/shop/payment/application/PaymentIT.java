@@ -107,6 +107,34 @@ class PaymentIT extends AbstractIntegrationTest {
   }
 
   @Test
+  void aCashOrderCalledOffBeforeDeliveryIsCancelledNotRefunded() throws Exception {
+    long order = buyer.placeOrder(shirt, 2);
+    buyer.pay(order, "COD").andExpect(status().isOk());
+    buyer.call(POST, "/api/orders/" + order + "/cancel", null).andExpect(status().isUnprocessableEntity());
+    String url = "/api/admin/orders/" + order + "/status";
+    seller.call(PATCH, url, "{\"status\":\"REFUNDED\"}").andExpect(status().isUnprocessableEntity());
+    assertThat(fixtures.available(shop, shirt)).isEqualTo(3);
+
+    seller.call(PATCH, url, "{\"status\":\"CANCELLED\"}").andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("CANCELLED"));
+    assertThat(paymentStatus(order)).isEqualTo("FAILED");
+    assertThat(fixtures.available(shop, shirt)).isEqualTo(5);
+    seller.call(PATCH, url, "{\"status\":\"CANCELLED\"}").andExpect(status().isUnprocessableEntity());
+    assertThat(fixtures.available(shop, shirt)).isEqualTo(5);
+  }
+
+  @Test
+  void deliveredGoodsGoBackOnSaleWhenTheSellerSaysSo() throws Exception {
+    long order = buyer.placeOrder(shirt, 2);
+    buyer.pay(order, "COD").andExpect(status().isOk());
+    String url = "/api/admin/orders/" + order + "/status";
+    seller.call(PATCH, url, "{\"status\":\"SHIPPED\"}");
+    seller.call(PATCH, url, "{\"status\":\"DELIVERED\"}").andExpect(status().isOk());
+    seller.call(PATCH, url, "{\"status\":\"REFUNDED\",\"restock\":true}").andExpect(status().isOk());
+    assertThat(fixtures.available(shop, shirt)).isEqualTo(5);
+  }
+
+  @Test
   void aSignedWebhookPaysTheOrderOnce() throws Exception {
     buyer.get("/api/payments/methods").andExpect(jsonPath("$.data[0]").value("COD"))
         .andExpect(jsonPath("$.data[1]").value("RAZORPAY"));
@@ -205,6 +233,7 @@ class PaymentIT extends AbstractIntegrationTest {
     deliver("payment.captured", FakeRazorpay.payment(paymentId, startOnline(order), "captured", 49950, "INR"));
     seller.call(PATCH, "/api/admin/orders/" + order + "/status", "{\"status\":\"REFUNDED\"}")
         .andExpect(status().isOk());
+    assertThat(fixtures.available(shop, shirt)).as("the goods never left").isEqualTo(5);
 
     RAZORPAY.refunds.add(paymentId + ":49950"); // an earlier attempt went through but its answer was lost
     jobs.run();

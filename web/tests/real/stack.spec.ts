@@ -115,10 +115,12 @@ test("a seller creates a product with a photo, renames it, and stock changes rea
   await expect(seller.getByText("Changes saved")).toBeVisible();
   await visitor.reload();
   await expect(visitor.getByRole("heading", { level: 1 })).toHaveText(`${name} renamed`);
-  // Leave the demo shop as it was: hidden, because products cannot be deleted.
-  await seller.getByRole("checkbox", { name: "Show in the shop" }).uncheck();
-  await seller.getByRole("button", { name: "Save changes" }).click();
-  await expect(seller.locator("#main").getByText("Hidden", { exact: true })).toBeVisible();
+  await seller.getByRole("button", { name: "Delete product" }).click();
+  await seller.getByRole("dialog").getByRole("button", { name: "Delete product" }).click();
+  await expect(seller).toHaveURL(/\/seller\/products$/);
+  await expect(seller.getByText(`${name} renamed`, { exact: true })).toHaveCount(0);
+  expect((await visitor.goto(`/p/${slug}`))?.status()).toBe(404);
+  problems.splice(0, problems.length, ...problems.filter((p) => !p.includes("404"))); // that page is meant to be gone
   expect(problems).toEqual([]);
 });
 

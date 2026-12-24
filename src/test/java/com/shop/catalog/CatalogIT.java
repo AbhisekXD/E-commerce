@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shop.catalog.application.port.CatalogQueryPort;
 import com.shop.common.tenant.TenantContext;
 import com.shop.support.AbstractIntegrationTest;
+import com.shop.support.BuyerClient;
 import com.shop.support.TestShops;
 import com.shop.support.TestShops.TestShop;
 import java.util.List;
@@ -188,6 +189,77 @@ class CatalogIT extends AbstractIntegrationTest {
     seller(delete("/api/admin/categories/" + shirts), "").andExpect(status().isUnprocessableEntity());
     seller(delete("/api/admin/categories/" + empty), "").andExpect(status().isNoContent());
     guest("/api/categories").andExpect(jsonPath("$.data[*].name").value(contains("Tees")));
+  }
+
+  @Test
+  void aNewSizeAndColourCanBeAddedLater() throws Exception {
+    var created = shirt(null);
+    String url = "/api/admin/products/" + created.get("id") + "/variants";
+    seller(post(url), """
+        {"options": [{"name": "size", "values": ["XL"]}, {"name": "Color", "values": [{"value": "Green", "swatch": "#2e7d32"}]}],
+         "variants": [
+           {"sku": "TS-XL-GREEN", "price": 599, "values": {"Size": "XL", "Color": "Green"}, "initialStock": 7},
+           {"sku": "TS-M-BLUE", "price": 549, "values": {"Size": "M", "Color": "Blue"}, "initialStock": 2}]}""")
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.data.options[0].values[*].value").value(contains("M", "L", "XL")))
+        .andExpect(jsonPath("$.data.options[1].values[2].swatch").value("#2e7d32"))
+        .andExpect(jsonPath("$.data.variants", hasSize(5)))
+        .andExpect(jsonPath("$.data.variants[3].stock").value(7));
+    guest("/api/products/classic-t-shirt").andExpect(jsonPath("$.data.variants", hasSize(5)));
+
+    String one = "{\"variants\": [{\"sku\": \"%s\", \"price\": 1, \"values\": {\"Size\": \"%s\", \"Color\": \"Blue\"}}]}";
+    seller(post(url), one.formatted("TS-M-RED", "XL")).andExpect(status().isConflict());
+    seller(post(url), one.formatted("NEW", "M")).andExpect(status().isUnprocessableEntity());
+    seller(post(url), one.formatted("NEW", "XXL")).andExpect(status().isUnprocessableEntity());
+    seller(post(url), "{\"variants\": []}").andExpect(status().isBadRequest());
+    seller(post(url), one.formatted("NEW", "XL").replace("{\"variants\"",
+        "{\"options\": [{\"name\": \"Fit\", \"values\": [\"Slim\"]}], \"variants\"")).andExpect(status().isUnprocessableEntity());
+    guest("/api/products/classic-t-shirt").andExpect(jsonPath("$.data.variants", hasSize(5)));
+
+    mug("plain", 99);
+    var mug = data(mvc.perform(get("/api/admin/products?q=plain").with(shop.here()).with(seller))).at("/items/0/id");
+    seller(post("/api/admin/products/" + mug + "/variants"), "{\"variants\": [{\"sku\": \"P2\", \"price\": 1}]}")
+        .andExpect(status().isUnprocessableEntity());
+  }
+
+  @Test
+  void aDeletedProductLeavesTheShopButNotItsOrders() throws Exception {
+    long shirts = category("Shirts");
+    var created = shirt(shirts);
+    long blue = created.at("/variants/2/id").asLong();
+    var buyer = BuyerClient.as(mvc, shop, "CUSTOMER");
+    long order = buyer.placeOrder(blue, 2);
+    long unpaid = buyer.placeOrder(blue, 1);
+    buyer.pay(order, "COD").andExpect(status().isOk());
+    buyer.addToCart(blue, 1).andExpect(status().isOk());
+
+    String url = "/api/admin/products/" + created.get("id");
+    var other = TestShops.create();
+    mvc.perform(delete(url).with(other.here()).with(TestShops.user(other, UUID.randomUUID(), "SHOP_ADMIN")))
+        .andExpect(status().isNotFound());
+    seller(delete(url), "").andExpect(status().isNoContent());
+    seller(delete(url), "").andExpect(status().isNotFound());
+
+    guest("/api/products/classic-t-shirt").andExpect(status().isNotFound());
+    guest("/api/products").andExpect(jsonPath("$.data.totalItems").value(0));
+    buyer.get("/api/cart").andExpect(jsonPath("$.data.lines[0].sellable").value(false));
+    for (String list : List.of("/api/admin/products", "/api/admin/products?q=ts-", "/api/admin/inventory",
+        "/api/admin/inventory?lowStock=true")) {
+      mvc.perform(get(list).with(shop.here()).with(seller)).andExpect(jsonPath("$.data.totalItems").value(0));
+    }
+    mvc.perform(get("/api/admin/summary").with(shop.here()).with(seller))
+        .andExpect(jsonPath("$.data.lowStockVariants").value(0));
+    seller(patch("/api/admin/variants/" + blue), "{\"active\": true, \"version\": 1}").andExpect(status().isNotFound());
+    seller(post("/api/admin/inventory/" + blue + "/adjust"), "{\"delta\": 1, \"reason\": \"Count\"}")
+        .andExpect(status().isNotFound());
+    seller(delete("/api/admin/categories/" + shirts), "").andExpect(status().isNoContent());
+
+    buyer.get("/api/orders/" + order).andExpect(jsonPath("$.data.lines[0].productName").value("Classic T-shirt"));
+    buyer.pay(unpaid, "COD").andExpect(status().isOk());
+    seller(patch("/api/admin/orders/" + order + "/status"), "{\"status\": \"CANCELLED\"}").andExpect(status().isOk());
+
+    shirt(null); // the web address and the item codes are free again
+    guest("/api/products/classic-t-shirt").andExpect(status().isOk());
   }
 
   @Test

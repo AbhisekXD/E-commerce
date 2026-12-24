@@ -72,4 +72,5 @@ Desktop.ini
 $RECYCLE.BIN/
 
 # Local run: JAR copies, logs, process ids
-.run/
+.run/*
+!.run/*.run.xml

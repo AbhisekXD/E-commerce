@@ -39,17 +39,22 @@ CANCELLED | EXPIRED | REFUNDED`.
 | GET /api/admin/products?q=&page=&size= ; GET /api/admin/products/{id} | includes inactive, exact stock per variant |
 | POST /api/admin/products | doc body plus `description`, `attributes`; 201 |
 | PATCH /api/admin/products/{id} `{name, categoryId, active, description, attributes, version}` | product |
+| DELETE /api/admin/products/{id} | 204; gone from the shop and the seller's lists, orders keep their lines, the slug and SKUs are free again |
+| POST /api/admin/products/{id}/variants `{options: [{name, values}], variants}` | 201, product; `options` lists only new values of existing options, `variants` as in create |
 | PATCH /api/admin/variants/{id} `{price, mrp, active, version}` | variant |
 | POST /api/admin/categories `{name}` ; PATCH /{id} ; DELETE /{id} | category |
 | GET /api/admin/inventory?lowStock=&page= | page of `{variantId, productName, label, sku, available, reserved, status}` |
 | POST /api/admin/inventory/{variantId}/adjust `{delta, reason}` | row |
 | POST /api/admin/media/upload-url `{productId, fileName, contentType, size}` | `{url, headers, key}` |
 | POST /api/admin/media/confirm `{productId, key, optionValueId?}` | `{id, url}` |
-| GET /api/admin/orders?status=&page= ; GET /{id} ; PATCH /{id}/status `{status}` | orders with customerEmail |
+| GET /api/admin/orders?status=&page= ; GET /{id} ; PATCH /{id}/status `{status, restock?}` | orders with customerEmail |
 | GET /api/admin/summary | `{ordersToday, revenueToday, pendingOrders, lowStockVariants, revenueByDay:[{date, revenue, orders}]}`, last 14 days, oldest first |
 
 Cash on delivery: the order becomes `PAID` (confirmed, `paymentMethod: "COD"`) at once, the money is recorded on
-`DELIVERED`. Show it as "Confirmed, pay on delivery".
+`DELIVERED`. Until it is shipped the seller can move it to `CANCELLED`; `REFUNDED` is only for money that was received. Show it as "Confirmed, pay on delivery".
+
+Stock returns by itself when an order is cancelled, expires or is refunded before shipping. For a refund after
+delivery, `restock: true` puts the items back on sale.
 
 Webhook: `POST /api/payments/webhooks/{shopSlug}/razorpay` with `X-Razorpay-Signature`; answers 204.
 

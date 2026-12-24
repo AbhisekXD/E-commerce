@@ -12,6 +12,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
@@ -37,8 +38,14 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
   @Query("select new com.shop.inventory.domain.Availability(i.variantId, i.available) from Inventory i order by i.id")
   Slice<Availability> findAllAvailability(Pageable page);
 
-  long countByAvailableLessThanEqual(int max);
+  long countByAvailableLessThanEqualAndRetiredFalse(int max);
 
-  @Query("select i from Inventory i where i.available <= :max")
+  Page<Inventory> findByRetiredFalse(Pageable page);
+
+  @Modifying
+  @Query("update Inventory i set i.retired = true where i.productId = :productId")
+  void retire(@Param("productId") Long productId);
+
+  @Query("select i from Inventory i where i.available <= :max and i.retired = false")
   Page<Inventory> findUpTo(@Param("max") int max, Pageable page);
 }

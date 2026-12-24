@@ -4,6 +4,7 @@ import com.shop.catalog.application.AdminProduct;
 import com.shop.catalog.application.AdminProduct.AdminProductRow;
 import com.shop.catalog.application.AdminProduct.AdminVariant;
 import com.shop.catalog.application.ProductAdminService;
+import com.shop.catalog.application.ProductCommands.AddVariants;
 import com.shop.catalog.application.ProductCommands.CreateProduct;
 import com.shop.catalog.application.ProductCommands.UpdateProduct;
 import com.shop.catalog.application.ProductCommands.UpdateVariant;
@@ -17,6 +18,7 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -56,6 +58,18 @@ class ProductAdminController {
   @PatchMapping("/products/{id}")
   ApiResponse<AdminProduct> update(@PathVariable Long id, @Valid @RequestBody UpdateProduct request) {
     return ApiResponse.ok(products.update(id, request));
+  }
+
+  @DeleteMapping("/products/{id}")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void delete(@PathVariable Long id) {
+    products.delete(id);
+  }
+
+  @PostMapping("/products/{id}/variants")
+  @ResponseStatus(HttpStatus.CREATED)
+  ApiResponse<AdminProduct> addVariants(@PathVariable Long id, @Valid @RequestBody AddVariants request) {
+    return ApiResponse.ok(products.addVariants(id, request));
   }
 
   @PatchMapping("/variants/{id}")

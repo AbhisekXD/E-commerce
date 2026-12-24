@@ -6,8 +6,10 @@ import com.shop.common.tenant.TenantId;
 import jakarta.persistence.EntityManagerFactory;
 import java.sql.PreparedStatement;
 import org.hibernate.Session;
+import org.hibernate.exception.JDBCConnectionException;
 import org.springframework.orm.jpa.EntityManagerHolder;
 import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -38,6 +40,10 @@ public class TenantTransactionManager extends JpaTransactionManager {
         }
       });
       session.enableFilter(TenantEntity.TENANT_FILTER).setParameter(TenantEntity.TENANT_PARAM, tenant.value());
+    } catch (JDBCConnectionException e) {
+      // Hibernate takes the connection only now, so an exhausted pool shows up here and not in super.doBegin.
+      doCleanupAfterCompletion(transaction);
+      throw new CannotCreateTransactionException("No database connection for the transaction", e);
     } catch (RuntimeException e) {
       doCleanupAfterCompletion(transaction); // the caller never sees a transaction to clean up itself
       throw e;

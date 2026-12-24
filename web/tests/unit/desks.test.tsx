@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { CreateShop, ToggleShop } from "@/features/platform";
 import { AdjustStock, CategoryManager, NewProductForm, OrderActions, ProductEditor, RevenueChart } from "@/features/seller";
-import { buildProduct, combinations, type ProductDraft } from "@/features/seller/productForm";
+import { buildProduct, combinations, missingCombinations, type ProductDraft } from "@/features/seller/productForm";
 import { fileProblem } from "@/features/seller/upload";
 import type { AdminProduct } from "@/shared/api/types";
 import { tshirt } from "./fixtures";
@@ -107,6 +107,47 @@ describe("product editor", () => {
     expect(await screen.findByText(/changed somewhere else/)).toBeVisible();
     expect(versions).toEqual([4, 6, 4]);
   });
+  it("adds a new colour for the sizes the seller keeps", async () => {
+    let sent: unknown;
+    server.use(http.post(api("/admin/products/501/variants"), async ({ request }) => { sent = await request.json(); return ok({}, 201); }));
+    show(editor);
+    await userEvent.click(screen.getByRole("button", { name: /Add size, colour/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Add to product" }));
+    expect(screen.getByText(/Enter a new/)).toBeVisible();
+    await userEvent.selectOptions(screen.getByLabelText("What is new"), tshirt.options[1]?.name ?? "");
+    const field = screen.getByLabelText(/^New /);
+    await userEvent.type(field, "red");
+    await userEvent.click(screen.getByRole("button", { name: "Add to product" }));
+    expect(screen.getByText("This product already has red")).toBeVisible();
+    await userEvent.clear(field);
+    await userEvent.type(field, "Green");
+    await userEvent.click(screen.getByRole("checkbox", { name: "M / Green" }));
+    const line = within(screen.getByRole("group", { name: "L / Green" }));
+    await userEvent.clear(line.getByLabelText("Stock"));
+    await userEvent.type(line.getByLabelText("Stock"), "9");
+    await userEvent.click(screen.getByRole("button", { name: "Add to product" }));
+    const [size, colour] = tshirt.options.map((o) => o.name) as [string, string];
+    await waitFor(() => expect(sent).toMatchObject({
+      options: [{ name: colour, values: [{ value: "Green", swatch: "#1f6f78" }] }],
+      variants: [{ sku: "CLASSIC-T-SHIRT-L-GREEN", values: { [size]: "L", [colour]: "Green" }, initialStock: 9 }],
+    }));
+    expect((sent as { variants: unknown[] }).variants).toHaveLength(1);
+  });
+  it("finds the combinations that were never made", () => {
+    expect(missingCombinations(product, 1, "").map((c) => c.label)).toEqual(["M / Blue"]);
+    expect(missingCombinations(product, 1, " XL ").map((c) => c.label)).toEqual(["XL / Red", "XL / Blue"]);
+  });
+  it("deletes the product only after asking", async () => {
+    let gone = 0;
+    server.use(http.delete(api("/admin/products/501"), () => { gone++; return new Response(null, { status: 204 }) as never; }));
+    show(editor);
+    await userEvent.click(screen.getByRole("button", { name: "Delete product" }));
+    const ask = within(await screen.findByRole("dialog"));
+    expect(gone).toBe(0);
+    await userEvent.click(ask.getByRole("button", { name: "Delete product" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/seller/products"));
+    expect(gone).toBe(1);
+  });
   it("uploads a photo straight to storage, then confirms it", async () => {
     const steps: string[] = [];
     server.use(
@@ -186,9 +227,19 @@ it("moves an order forward and asks before a refund", async () => {
   expect(screen.getByText("This order is closed.")).toBeVisible();
   closed.unmount();
   // Cash that was never collected is not "refunded".
-  show(<OrderActions orderId={7} status="PAID" paymentMethod="COD" />);
-  await userEvent.click(screen.getByRole("button", { name: "Call off order" }));
+  const cash = show(<OrderActions orderId={7} status="PAID" paymentMethod="COD" />);
+  await userEvent.click(screen.getByRole("button", { name: "Cancel order" }));
   expect(await screen.findByText(/No money was collected/)).toBeVisible();
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel order" }));
+  await waitFor(() => expect(sent[2]).toBe('{"status":"CANCELLED"}'));
+  cash.unmount();
+  // Only the seller knows whether delivered goods came back fit for sale.
+  show(<OrderActions orderId={7} status="DELIVERED" paymentMethod="COD" />);
+  await userEvent.click(screen.getByRole("button", { name: "Refund" }));
+  const ask = within(await screen.findByRole("dialog"));
+  await userEvent.click(ask.getByRole("checkbox", { name: /can be sold again/ }));
+  await userEvent.click(ask.getByRole("button", { name: "Refund" }));
+  await waitFor(() => expect(sent[3]).toBe('{"status":"REFUNDED","restock":false}'));
 });
 
 it("gives the revenue chart a table, and says so when there is nothing", () => {

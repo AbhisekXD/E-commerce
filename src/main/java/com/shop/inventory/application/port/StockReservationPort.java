@@ -13,4 +13,7 @@ public interface StockReservationPort {
 
   /** Safe to call twice. */
   void commit(Long orderId);
+
+  /** Puts the goods of a committed order back on sale. Safe to call twice. */
+  void restock(Long orderId);
 }

@@ -26,11 +26,12 @@ export function Dialog({ open, onOpenChange, title, description, children }: Pro
   );
 }
 
-interface ConfirmProps extends Omit<Props, "children"> { confirm: string; cancel: string; tone?: ButtonTone; busy: boolean; onConfirm: () => void }
+interface ConfirmProps extends Omit<Props, "children"> { children?: ReactNode; confirm: string; cancel: string; tone?: ButtonTone; busy: boolean; onConfirm: () => void }
 
-export function ConfirmDialog({ confirm, cancel, tone = "danger", busy, onConfirm, ...dialog }: ConfirmProps) {
+export function ConfirmDialog({ confirm, cancel, tone = "danger", busy, onConfirm, children, ...dialog }: ConfirmProps) {
   return (
     <Dialog {...dialog}>
+      {children && <div className="mb-6">{children}</div>}
       <div className="flex flex-wrap justify-end gap-3">
         <Button tone="secondary" onClick={() => dialog.onOpenChange(false)}>{cancel}</Button>
         <Button tone={tone} busy={busy} onClick={onConfirm}>{confirm}</Button>

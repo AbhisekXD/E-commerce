@@ -90,6 +90,24 @@ test("the owner creates a product, adds a photo and sees it in the shop", async 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Khadi overshirt"); // not the cached name
 });
 
+test("the owner adds a colour and later deletes the product", async ({ page, context }) => {
+  await signInAs(context, "owner", "extender");
+  await page.goto("/seller/products?q=festive");
+  await page.getByRole("link", { name: "Festive table runner" }).click();
+  await page.getByRole("button", { name: /Add size, colour/ }).click();
+  await page.getByLabel(/^New /).fill("Neem");
+  await page.getByRole("textbox", { name: "Stock" }).fill("4");
+  await page.getByRole("button", { name: "Add to product" }).click();
+  await expect(page.getByRole("heading", { name: "Neem" }).first()).toBeVisible();
+  await page.goto("/p/festive-table-runner");
+  await expect(page.getByRole("radio", { name: /Neem/ })).toBeVisible();
+  await page.goBack();
+  await page.getByRole("button", { name: "Delete product" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete product" }).click();
+  await expect(page).toHaveURL(/\/seller\/products$/);
+  expect((await page.goto("/p/festive-table-runner"))?.status()).toBe(404);
+});
+
 test("roles open only their own pages", async ({ page, context }) => {
   await page.goto("/account/orders").catch(() => undefined); // the sign-in server does not exist in this run
   const res = await page.request.get("/seller", { maxRedirects: 0 });

@@ -26,7 +26,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
   @Query(value = "SELECT id FROM products WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
   Optional<Long> lockRow(@Param("id") Long id);
 
-  boolean existsBySlug(String slug);
+  boolean existsBySlugAndDeletedAtIsNull(String slug);
+
+  boolean existsByIdAndDeletedAtIsNull(Long id);
+
+  Page<Product> findByDeletedAtIsNull(Pageable page);
 
   boolean existsByCategoryId(Long categoryId);
 
@@ -46,7 +50,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
   Page<Long> findListed(@Param("category") Long category, Pageable page);
 
   /** {@code pattern} is a lower-case LIKE pattern matched against name and SKU. */
-  @Query("select p from Product p where lower(p.name) like :pattern escape '\\' "
-      + "or exists (select 1 from ProductVariant v where v.product = p and lower(v.sku) like :pattern escape '\\')")
+  @Query("select p from Product p where p.deletedAt is null and (lower(p.name) like :pattern escape '\\' "
+      + "or exists (select 1 from ProductVariant v where v.product = p and lower(v.sku) like :pattern escape '\\'))")
   Page<Product> search(@Param("pattern") String pattern, Pageable page);
 }

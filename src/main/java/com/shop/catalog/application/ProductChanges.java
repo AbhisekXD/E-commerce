@@ -36,7 +36,7 @@ class ProductChanges implements ProductImagePort {
   @Override
   @Transactional(readOnly = true)
   public void requireProduct(Long productId, Long optionValueId) {
-    if (!products.existsById(productId)) {
+    if (!products.existsByIdAndDeletedAtIsNull(productId)) {
       throw new NotFoundException("Product", productId);
     }
     Preconditions.check(optionValueId == null || products.hasOptionValue(productId, optionValueId),

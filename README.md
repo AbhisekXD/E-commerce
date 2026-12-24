@@ -16,6 +16,10 @@ Needs Docker, JDK 25 and Node 22 or newer.
    .\scripts\start-local.ps1
    ```
 
+   From IntelliJ: choose the run configuration **Shop API (local)**. The plain `ShopApplication` one stops with "Failed to
+   configure a DataSource", because the database settings are in the profile `local`. The script and IntelliJ both use port 8080,
+   so run only one of them.
+
 4. Once, for demo products in both shops (Git Bash):
 
    ```bash

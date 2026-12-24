@@ -29,17 +29,24 @@ class OrderTransitions {
   private final EventPublisher events;
   private final List<OrderTransitionListener> listeners;
 
-  /** The caller must hold the order's row lock. */
   @Transactional(propagation = Propagation.MANDATORY)
   void apply(Order order, OrderStatus target) {
+    apply(order, target, false);
+  }
+
+  /** The caller must hold the order's row lock. {@code restock} says whether delivered goods go back on sale. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  void apply(Order order, OrderStatus target, boolean restock) {
+    OrderStatus from = order.getStatus();
     order.moveTo(target);
-    switch (target) {
-      case PAID -> stock.commit(order.getId());
-      case CANCELLED, EXPIRED -> {
-        stock.release(order.getId());
-        returnGateTokensAfterCommit(order.gateKey());
-      }
-      default -> { /* goods that already left are restocked by the seller, not automatically */ }
+    if (target == OrderStatus.PAID) {
+      stock.commit(order.getId());
+    } else if (from == OrderStatus.PENDING_PAYMENT) { // cancelled or expired
+      stock.release(order.getId());
+      returnGateTokensAfterCommit(order.gateKey());
+    } else if (from == OrderStatus.PAID && target != OrderStatus.SHIPPED // the goods never left
+        || target == OrderStatus.REFUNDED && restock) {
+      stock.restock(order.getId());
     }
     listeners.forEach(l -> l.onTransition(order.getId(), target));
     announce(order);

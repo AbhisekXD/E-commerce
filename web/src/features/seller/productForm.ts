@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AdminProduct } from "@/shared/api/types";
 import { slugify } from "@/shared/lib/url";
 
 export interface DraftValue { value: string; swatch: string | null }
@@ -52,12 +53,37 @@ export type FormErrors = Record<string, string>;
 export const toAttributes = (rows: ProductDraft["attributes"]) =>
   Object.fromEntries(rows.map((r) => [r.key.trim(), r.value.trim()] as const).filter(([k, v]) => k && v));
 
+const noteIn = (errors: FormErrors) => (prefix: string, issues: z.core.$ZodIssue[]) => {
+  for (const i of issues) errors[prefix + String(i.path[0])] ??= i.message;
+};
+
+/** The chosen combinations as the API wants them. Problems are added to `errors`. */
+export function readVariants(combos: Combination[], row: (key: string) => DraftVariant, slug: string, errors: FormErrors) {
+  const skus = new Set<string>();
+  return combos.flatMap((c) => {
+    const draft = row(c.key);
+    if (!draft.include) return [];
+    const v = variantSchema.safeParse({ ...draft, sku: draft.sku || suggestSku(slug, c) });
+    if (!v.success) { noteIn(errors)(`variant-${c.key}-`, v.error.issues); return []; }
+    if (skus.has(v.data.sku)) errors[`variant-${c.key}-sku`] = "This code is used twice";
+    skus.add(v.data.sku);
+    return [{ sku: v.data.sku, price: v.data.price, mrp: v.data.mrp, values: c.values, initialStock: v.data.stock }];
+  });
+}
+
+/** Combinations the product does not have yet: those with the new value, or without one the gaps between existing values. */
+export function missingCombinations(p: Pick<AdminProduct, "options" | "variants">, optionId: number, newValue: string): Combination[] {
+  const wanted = newValue.trim();
+  const made = new Set(p.variants.map((v) => p.options.map((o) => `|${o.values.find((x) => v.optionValueIds.includes(x.id))?.value.toLowerCase() ?? ""}`).join("")));
+  return combinations(p.options.map((o) => ({
+    name: o.name, values: wanted && o.id === optionId ? [{ value: wanted, swatch: null }] : o.values,
+  }))).filter((c) => !made.has(c.key));
+}
+
 /** Turns the draft into the request body, or into messages keyed by field id. */
 export function buildProduct(d: ProductDraft): { body: Record<string, unknown> } | { errors: FormErrors } {
   const errors: FormErrors = {};
-  const note = (prefix: string, issues: z.core.$ZodIssue[]) => {
-    for (const i of issues) errors[prefix + String(i.path[0])] ??= i.message;
-  };
+  const note = noteIn(errors);
   const basics = basicsSchema.safeParse(d);
   if (!basics.success) note("", basics.error.issues);
 
@@ -72,16 +98,7 @@ export function buildProduct(d: ProductDraft): { body: Record<string, unknown> }
 
   const combos = combinations(d.options);
   if (combos.length > MAX_COMBINATIONS) errors.variants = `That makes ${combos.length} variants. Use at most ${MAX_COMBINATIONS}.`;
-  const skus = new Set<string>();
-  const variants = combos.flatMap((c) => {
-    const draft = d.variants[c.key] ?? emptyVariant;
-    if (!draft.include) return [];
-    const v = variantSchema.safeParse({ ...draft, sku: draft.sku || suggestSku(d.slug, c) });
-    if (!v.success) { note(`variant-${c.key}-`, v.error.issues); return []; }
-    if (skus.has(v.data.sku)) errors[`variant-${c.key}-sku`] = "This code is used twice";
-    skus.add(v.data.sku);
-    return [{ sku: v.data.sku, price: v.data.price, mrp: v.data.mrp, values: c.values, initialStock: v.data.stock }];
-  });
+  const variants = readVariants(combos, (key) => d.variants[key] ?? emptyVariant, d.slug, errors);
   if (variants.length === 0 && Object.keys(errors).length === 0) errors.variants = "Keep at least one variant";
   if (Object.keys(errors).length > 0 || !basics.success) return { errors };
 

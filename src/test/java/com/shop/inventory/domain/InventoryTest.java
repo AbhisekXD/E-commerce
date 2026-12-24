@@ -74,9 +74,11 @@ class InventoryTest {
   }
 
   @Test
-  void reservationIsSettledOnce() {
+  void reservationIsSettledOnceAndComesBackOnce() {
     var reservation = StockReservation.held(1L, 7L, 2, Instant.EPOCH);
     reservation.moveTo(ReservationStatus.COMMITTED);
+    assertThatThrownBy(() -> reservation.moveTo(ReservationStatus.COMMITTED)).isInstanceOf(IllegalStateException.class);
+    reservation.moveTo(ReservationStatus.RELEASED);
     assertThatThrownBy(() -> reservation.moveTo(ReservationStatus.RELEASED)).isInstanceOf(IllegalStateException.class);
   }
 

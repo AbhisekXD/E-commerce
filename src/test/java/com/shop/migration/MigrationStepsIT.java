@@ -65,6 +65,11 @@ class MigrationStepsIT {
       assertThat(tables(db)).hasSize(25).contains("payments", "processed_webhooks");
       assertThat(db.queryForObject("SELECT name FROM tenants WHERE slug = 'kept'", String.class)).isEqualTo("Kept");
 
+      assertThat(migrateTo(pg, "11")).isEqualTo(1);
+      assertThat(tables(db)).hasSize(25);
+      assertThat(db.queryForList("SELECT indexname FROM pg_indexes WHERE indexdef LIKE '%UNIQUE%(deleted_at IS NULL)' ORDER BY 1",
+          String.class)).containsExactly("uk_products_tenant_slug", "uk_variants_tenant_sku");
+
       assertThat(migrateTo(pg, "latest")).as("running again changes nothing").isZero();
     }
   }

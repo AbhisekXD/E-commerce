@@ -15,6 +15,8 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class OrderTest {
 
@@ -29,7 +31,7 @@ class OrderTest {
   @Test
   void statusesFollowTheDocumentedTable() {
     assertThat(PENDING_PAYMENT.next()).containsExactlyInAnyOrder(PAID, CANCELLED, EXPIRED);
-    assertThat(PAID.next()).containsExactlyInAnyOrder(SHIPPED, REFUNDED);
+    assertThat(PAID.next()).containsExactlyInAnyOrder(SHIPPED, CANCELLED, REFUNDED);
     assertThat(SHIPPED.next()).containsExactly(DELIVERED);
     assertThat(DELIVERED.next()).containsExactly(REFUNDED);
     assertThat(List.of(CANCELLED, EXPIRED, REFUNDED)).allMatch(s -> s.next().isEmpty());
@@ -44,6 +46,17 @@ class OrderTest {
     assertThat(order.getLines()).allMatch(l -> l.getOrder() == order).first()
         .extracting(OrderLine::getVariantLabel).isEqualTo("");
     assertThat(order.gateKey()).isEqualTo("7:k");
+  }
+
+  @ParameterizedTest
+  @CsvSource({"COD,CANCELLED,REFUNDED", "RAZORPAY,REFUNDED,CANCELLED"})
+  void onlyMoneyThatWasReceivedIsRefunded(String method, OrderStatus possible, OrderStatus refused) {
+    Order order = order().line(new OrderLine(1L, "Shirt", "", BigDecimal.TEN, 1)).build();
+    order.paidWith(method);
+    order.moveTo(PAID);
+    assertThatThrownBy(() -> order.moveTo(refused)).isInstanceOf(BusinessException.class);
+    order.moveTo(possible);
+    assertThat(order.getStatus()).isEqualTo(possible);
   }
 
   @Test

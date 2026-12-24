@@ -16,6 +16,6 @@ public interface VariantRepository extends JpaRepository<ProductVariant, Long> {
   @Query("select v from ProductVariant v where v.product.id in :productIds order by v.id")
   List<ProductVariant> findByProducts(@Param("productIds") Collection<Long> productIds);
 
-  @Query("select v.sku from ProductVariant v where v.sku in :skus order by v.sku limit 1")
+  @Query("select v.sku from ProductVariant v where v.sku in :skus and v.deletedAt is null order by v.sku limit 1")
   Optional<String> findFirstUsedSku(@Param("skus") Collection<String> skus);
 }

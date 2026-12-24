@@ -188,6 +188,13 @@ on("POST", "/api/admin/products", "SHOP_ADMIN", ({ s, body }) => {
     variants: body.variants.map((v) => ({ id: ++nextId, sku: v.sku, price: v.price, mrp: v.mrp, active: true, version: 0, available: v.initialStock, reserved: 0, optionValueIds: options.map((o) => o.values.find((x) => x.value === v.values[o.name]).id) })) };
   s.products.unshift(p); return { created: adminProduct(p) };
 });
+on("DELETE", "/api/admin/products/:id", "SHOP_ADMIN", ({ s, a }) => { const p = product(s, a[0]); s.products = s.products.filter((x) => x !== p); });
+on("POST", "/api/admin/products/:id/variants", "SHOP_ADMIN", ({ s, a, body }) => {
+  const p = product(s, a[0]);
+  for (const o of body.options) p.options.find((x) => x.name === o.name).values.push(...o.values.map((v) => ({ id: ++nextId, value: v.value, swatch: v.swatch ?? null })));
+  p.variants.push(...body.variants.map((v) => ({ id: ++nextId, sku: v.sku, price: v.price, mrp: v.mrp, active: true, version: 0, available: v.initialStock, reserved: 0, optionValueIds: p.options.map((o) => o.values.find((x) => x.value === v.values[o.name]).id) })));
+  p.version++; return { created: adminProduct(p) };
+});
 const versioned = (row, body, fields) => { if (row.version !== body.version) throw new Fail(409, "CONCURRENT_MODIFICATION", "Changed elsewhere"); for (const f of fields) if ((body[f] ?? null) !== null) row[f] = body[f]; row.version++; };
 on("PATCH", "/api/admin/products/:id", "SHOP_ADMIN", ({ s, a, body }) => { const p = product(s, a[0]); versioned(p, body, ["name", "categoryId", "active"]); Object.assign(p.content, { description: body.description, attributes: body.attributes }); return adminProduct(p); });
 on("PATCH", "/api/admin/variants/:id", "SHOP_ADMIN", ({ s, a, body }) => { const { p, v } = find(s, a[0]); versioned(v, body, ["price", "mrp", "active"]); return adminVariant(p, v); });

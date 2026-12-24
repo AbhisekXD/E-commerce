@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shop.common.exception.BusinessException;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,6 +55,31 @@ class ProductTest {
         .isInstanceOf(BusinessException.class).hasMessageContaining("one value for every option");
     assertThatThrownBy(() -> shirt.addVariant("D", PRICE, null, Set.of(large, medium)))
         .isInstanceOf(BusinessException.class).hasMessageContaining("one value for every option");
+  }
+
+  @Test
+  void newValuesComeLastAndOnlyOnce() {
+    var size = shirt.getOptions().getFirst();
+    size.addValue(new OptionValueSpec(" XL ", null));
+    assertThat(size.getValues()).extracting(ProductOptionValue::getValue).containsExactly("M", "L", "XL");
+    assertThat(size.getValues().getLast().getPosition()).isEqualTo((short) 2);
+    var again = new OptionValueSpec("xl", null);
+    assertThatThrownBy(() -> size.addValue(again)).isInstanceOf(BusinessException.class).hasMessageContaining("twice");
+    for (int i = size.getValues().size(); i < ProductOption.MAX_VALUES; i++) {
+      size.addValue(new OptionValueSpec("S" + i, null));
+    }
+    var tooMany = new OptionValueSpec("last", null);
+    assertThatThrownBy(() -> size.addValue(tooMany)).hasMessageContaining("at most 50");
+  }
+
+  @Test
+  void aDeletedProductSellsNothing() {
+    var variant = shirt.addVariant("A", PRICE, null, Set.of(red, large));
+    shirt.delete(Instant.EPOCH);
+    assertThat(shirt.isActive()).isFalse();
+    assertThat(shirt.getCategoryId()).isNull();
+    assertThat(shirt.getDeletedAt()).isEqualTo(variant.getDeletedAt()).isEqualTo(Instant.EPOCH);
+    assertThat(shirt.activeVariants()).isEmpty();
   }
 
   @Test

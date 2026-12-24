@@ -2,6 +2,7 @@ package com.shop.catalog.application;
 
 import com.shop.catalog.application.AdminProduct.AdminProductRow;
 import com.shop.catalog.application.AdminProduct.AdminVariant;
+import com.shop.catalog.application.ProductCommands.AddVariants;
 import com.shop.catalog.application.ProductCommands.CreateProduct;
 import com.shop.catalog.application.ProductCommands.UpdateProduct;
 import com.shop.catalog.application.ProductCommands.UpdateVariant;
@@ -28,6 +29,7 @@ import com.shop.inventory.application.port.StockQueryPort;
 import com.shop.media.application.port.MediaQueryPort;
 import com.shop.media.application.port.MediaQueryPort.ImageRef;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -55,6 +57,7 @@ public class ProductAdminService {
   private final StockQueryPort stock;
   private final MediaQueryPort media;
   private final ProductImagePort changes;
+  private final Clock clock;
 
   /** Product, options, variants and stock rows are created together or not at all. */
   @Transactional
@@ -66,17 +69,41 @@ public class ProductAdminService {
         o.values().stream().map(v -> new OptionValueSpec(v.value(), v.swatch())).toList()));
     products.saveAndFlush(product); // variants refer to the ids of the option values
 
-    List<ProductVariant> created = command.variants().stream()
-        .map(v -> product.addVariant(v.sku(), v.price(), v.mrp(), pick(product, v))).toList();
-    products.flush();
-    for (int i = 0; i < created.size(); i++) {
-      stockAdmin.create(product.getId(), created.get(i).getId(), command.variants().get(i).initialStock());
-    }
+    addVariants(product, command.variants());
     if (command.description() != null || command.attributes() != null) {
       content.save(product.getId(), command.description(), orEmpty(command.attributes()));
     }
     changes.productChanged(product.getId());
     return view(product);
+  }
+
+  /** Adds new combinations, such as a size that was not made before. Existing variants stay as they are. */
+  @Transactional
+  public AdminProduct addVariants(Long id, AddVariants command) {
+    products.lockRow(id); // two sellers adding at once wait for each other
+    Product product = find(id);
+    Preconditions.check(!product.getOptions().isEmpty(),
+        "This product has no options such as size or colour, so it can have only one variant");
+    Preconditions.check(product.getVariants().size() + command.variants().size() <= ProductCommands.MAX_VARIANTS,
+        "A product can have at most %d variants".formatted(ProductCommands.MAX_VARIANTS));
+    requireUnusedSkus(command.variants());
+    command.options().forEach(o -> {
+      ProductOption option = option(product, o.name());
+      o.values().forEach(v -> option.addValue(new OptionValueSpec(v.value(), v.swatch())));
+    });
+    products.flush(); // variants refer to the ids of the option values
+    addVariants(product, command.variants());
+    changes.productChanged(id);
+    return view(product);
+  }
+
+  /** Removes the product from the shop for good. Orders that contain it are not affected. */
+  @Transactional
+  public void delete(Long id) {
+    products.lockRow(id);
+    find(id).delete(clock.instant());
+    stockAdmin.retire(id);
+    changes.productChanged(id);
   }
 
   @Transactional
@@ -104,7 +131,8 @@ public class ProductAdminService {
 
   @Transactional
   public AdminVariant updateVariant(Long id, UpdateVariant command) {
-    ProductVariant variant = Preconditions.requireFound(variants.findById(id), "Variant", id);
+    ProductVariant variant = Preconditions.requireFound(
+        variants.findById(id).filter(v -> v.getDeletedAt() == null), "Variant", id);
     requireVersion(variant, command.version());
     if (command.price() != null || command.mrp() != null) {
       variant.changePrice(command.price() != null ? command.price() : variant.getPrice(),
@@ -126,7 +154,7 @@ public class ProductAdminService {
   public PageResponse<AdminProductRow> list(String query, int page, int size) {
     var request = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
     Page<Product> found = StringUtils.isBlank(query)
-        ? products.findAll(request) : products.search(likePattern(query), request);
+        ? products.findByDeletedAtIsNull(request) : products.search(likePattern(query), request);
     List<Long> ids = found.map(Product::getId).getContent();
     var images = media.imagesOf(ids);
     Map<Long, List<ProductVariant>> byProduct = variants.findByProducts(ids).stream()
@@ -139,6 +167,20 @@ public class ProductAdminService {
 
   static String likePattern(String query) {
     return "%" + query.trim().toLowerCase(Locale.ROOT).replaceAll("([\\\\%_])", "\\\\$1") + "%";
+  }
+
+  private void addVariants(Product product, List<ProductCommands.Variant> wanted) {
+    List<ProductVariant> created = wanted.stream()
+        .map(v -> product.addVariant(v.sku(), v.price(), v.mrp(), pick(product, v))).toList();
+    products.flush();
+    for (int i = 0; i < created.size(); i++) {
+      stockAdmin.create(product.getId(), created.get(i).getId(), wanted.get(i).initialStock());
+    }
+  }
+
+  private static ProductOption option(Product product, String name) {
+    return product.getOptions().stream().filter(o -> o.getName().equalsIgnoreCase(name.trim())).findFirst()
+        .orElseThrow(() -> new BusinessException("This product has no option %s".formatted(name)));
   }
 
   /** Turns {"Size": "L"} into the product's own option values. */
@@ -156,10 +198,14 @@ public class ProductAdminService {
   }
 
   private void requireUnused(CreateProduct command) {
-    if (products.existsBySlug(command.slug())) {
+    if (products.existsBySlugAndDeletedAtIsNull(command.slug())) {
       throw new DuplicateResourceException("slug", command.slug());
     }
-    List<String> skus = command.variants().stream().map(v -> v.sku().trim()).toList();
+    requireUnusedSkus(command.variants());
+  }
+
+  private void requireUnusedSkus(List<ProductCommands.Variant> wanted) {
+    List<String> skus = wanted.stream().map(v -> v.sku().trim()).toList();
     Preconditions.check(new HashSet<>(skus).size() == skus.size(), "Every variant needs its own SKU");
     variants.findFirstUsedSku(skus).ifPresent(sku -> {
       throw new DuplicateResourceException("sku", sku);
@@ -180,7 +226,8 @@ public class ProductAdminService {
   }
 
   private Product find(Long id) {
-    return Preconditions.requireFound(products.findById(id), "Product", id);
+    return Preconditions.requireFound(
+        products.findById(id).filter(p -> p.getDeletedAt() == null), "Product", id);
   }
 
   private AdminProduct view(Product p) {

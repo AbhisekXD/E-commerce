@@ -52,6 +52,7 @@ public class OrderService implements OrderPaymentPort, ReservationExpiryHandler 
     if (!order.getCustomerId().equals(customerId)) {
       throw new NotFoundException(ORDER, orderId);
     }
+    Preconditions.check(order.getStatus() == OrderStatus.PENDING_PAYMENT, "Only an unpaid order can be cancelled");
     transitions.apply(order, OrderStatus.CANCELLED);
     return OrderResponse.forBuyer(order);
   }
@@ -70,11 +71,12 @@ public class OrderService implements OrderPaymentPort, ReservationExpiryHandler 
     return OrderResponse.forSeller(Preconditions.requireFound(orders.findById(orderId), ORDER, orderId));
   }
 
+  /** {@code restock} matters only for goods that were delivered: the seller says whether they came back fit for sale. */
   @Transactional
-  public OrderResponse changeStatus(Long orderId, OrderStatus target) {
+  public OrderResponse changeStatus(Long orderId, OrderStatus target, boolean restock) {
     Preconditions.check(SET_BY_SELLER.contains(target), "The status %s cannot be set by hand".formatted(target));
     Order order = locked(orderId);
-    transitions.apply(order, target);
+    transitions.apply(order, target, restock);
     return OrderResponse.forSeller(order);
   }
 

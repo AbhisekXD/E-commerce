@@ -9,6 +9,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -33,6 +34,8 @@ public class Product extends TenantEntity {
 
   @Column(nullable = false)
   private boolean active = true;
+
+  private Instant deletedAt;
 
   @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy("position")
@@ -81,6 +84,14 @@ public class Product extends TenantEntity {
 
   public void setActive(boolean active) {
     this.active = active;
+  }
+
+  /** Takes the product out of the shop for good. The rows stay for the orders that refer to them. */
+  public void delete(Instant now) {
+    this.active = false;
+    this.categoryId = null; // so the category can be deleted too
+    this.deletedAt = now;
+    variants.forEach(v -> v.delete(now));
   }
 
   public List<ProductVariant> activeVariants() {

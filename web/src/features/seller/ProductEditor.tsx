@@ -8,6 +8,7 @@ import { http } from "@/shared/api/http";
 import type { AdminProduct, AdminVariant, Category, ImageRef } from "@/shared/api/types";
 import { number } from "@/shared/lib/format";
 import { Button, buttonClass, ConfirmDialog, Plate, SelectField, TextArea, TextField, toast } from "@/shared/ui";
+import { AddVariants } from "./AddVariants";
 import { AttributeRows } from "./AttributeRows";
 import { mrpField, priceField, toAttributes } from "./productForm";
 import { fileProblem, IMAGE_TYPES, uploadImage } from "./upload";
@@ -19,6 +20,7 @@ export function ProductEditor({ product, categories }: { product: AdminProduct; 
       <Details key={product.version} product={product} categories={categories} />
       <Photos product={product} />
       <Variants product={product} />
+      <Remove product={product} />
     </div>
   );
 }
@@ -137,6 +139,26 @@ function Variants({ product: p }: { product: AdminProduct }) {
       <ul role="list" className="mt-4 divide-y divide-line border-y border-line">
         {p.variants.map((v) => <VariantRow key={`${v.id}-${v.version}`} variant={v} label={v.optionValueIds.map((id) => names.get(id)).join(" / ") || "Single item"} />)}
       </ul>
+      <AddVariants key={p.variants.length} product={p} />
+    </section>
+  );
+}
+
+function Remove({ product: p }: { product: AdminProduct }) {
+  const router = useRouter();
+  const [asking, setAsking] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => http(`/api/admin/products/${p.id}`, { method: "DELETE" }),
+    onSuccess: () => { toast.ok(`${p.name} deleted`); router.push("/seller/products"); router.refresh(); },
+    onSettled: () => setAsking(false),
+  });
+  return (
+    <section aria-labelledby="delete" className="max-w-3xl border-t border-line pt-8">
+      <h2 id="delete" className="text-xl">Delete product</h2>
+      <p className="mt-1 mb-5 text-muted">Orders that contain it stay as they are. To take it off sale for a while, untick "Show in the shop" instead.</p>
+      <Button tone="danger" onClick={() => setAsking(true)}><Trash2 aria-hidden className="size-5" />Delete product</Button>
+      <ConfirmDialog open={asking} onOpenChange={setAsking} title={`Delete ${p.name}?`} description="It disappears from the shop, with its photos, prices and stock. This cannot be undone."
+        confirm="Delete product" cancel="Keep product" busy={remove.isPending} onConfirm={() => remove.mutate()} />
     </section>
   );
 }

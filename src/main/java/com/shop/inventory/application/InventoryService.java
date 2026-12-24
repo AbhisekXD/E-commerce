@@ -76,13 +76,20 @@ public class InventoryService implements StockReservationPort, StockQueryPort, S
   @Override
   @Transactional
   public void release(Long orderId) {
-    settle(orderId, Inventory::release, ReservationStatus.RELEASED);
+    settle(orderId, ReservationStatus.HELD, Inventory::release, ReservationStatus.RELEASED);
   }
 
   @Override
   @Transactional
   public void commit(Long orderId) {
-    settle(orderId, Inventory::commit, ReservationStatus.COMMITTED);
+    settle(orderId, ReservationStatus.HELD, Inventory::commit, ReservationStatus.COMMITTED);
+  }
+
+  @Override
+  @Transactional
+  public void restock(Long orderId) {
+    settle(orderId, ReservationStatus.COMMITTED, Inventory::adjust, ReservationStatus.RELEASED)
+        .forEach(row -> loadGateAfterCommit(row.getVariantId(), row.getAvailable()));
   }
 
   @Override
@@ -90,6 +97,12 @@ public class InventoryService implements StockReservationPort, StockQueryPort, S
   public void create(Long productId, Long variantId, int initialStock) {
     inventory.save(Inventory.of(productId, variantId, initialStock));
     loadGateAfterCommit(variantId, initialStock);
+  }
+
+  @Override
+  @Transactional
+  public void retire(Long productId) {
+    inventory.retire(productId);
   }
 
   @Override
@@ -106,6 +119,9 @@ public class InventoryService implements StockReservationPort, StockQueryPort, S
   public Inventory adjust(Long variantId, int delta, String reason, String adjustedBy) {
     List<Inventory> rows = lock(List.of(variantId));
     Inventory row = rows.getFirst();
+    if (row.isRetired()) {
+      throw new NotFoundException("Variant", variantId);
+    }
     var before = statuses(rows);
     row.adjust(delta);
     adjustments.save(StockAdjustment.of(row, delta, reason.trim(), adjustedBy));
@@ -114,20 +130,22 @@ public class InventoryService implements StockReservationPort, StockQueryPort, S
     return row;
   }
 
-  private void settle(Long orderId, ObjIntConsumer<Inventory> action, ReservationStatus target) {
-    Map<Long, StockReservation> held = reservations.lockByOrder(orderId, ReservationStatus.HELD).stream()
+  private List<Inventory> settle(Long orderId, ReservationStatus from, ObjIntConsumer<Inventory> action,
+                                 ReservationStatus target) {
+    Map<Long, StockReservation> found = reservations.lockByOrder(orderId, from).stream()
         .collect(Collectors.toMap(StockReservation::getVariantId, Function.identity()));
-    if (held.isEmpty()) {
-      return; // already settled
+    if (found.isEmpty()) {
+      return List.of(); // already settled
     }
-    List<Inventory> rows = lock(held.keySet());
+    List<Inventory> rows = lock(found.keySet());
     var before = statuses(rows);
     for (Inventory row : rows) {
-      StockReservation reservation = held.get(row.getVariantId());
+      StockReservation reservation = found.get(row.getVariantId());
       action.accept(row, reservation.getQuantity());
       reservation.moveTo(target);
     }
     publishStatusChanges(rows, before);
+    return rows;
   }
 
   private List<Inventory> lock(Collection<Long> variantIds) {

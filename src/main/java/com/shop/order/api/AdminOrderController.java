@@ -26,7 +26,7 @@ class AdminOrderController {
   private final OrderService orders;
   private final SalesSummaryService sales;
 
-  record ChangeStatus(@NotNull OrderStatus status) {}
+  record ChangeStatus(@NotNull OrderStatus status, boolean restock) {}
 
   @GetMapping("/orders")
   ApiResponse<PageResponse<OrderResponse>> list(@RequestParam(required = false) OrderStatus status,
@@ -41,7 +41,7 @@ class AdminOrderController {
 
   @PatchMapping("/orders/{id}/status")
   ApiResponse<OrderResponse> changeStatus(@PathVariable Long id, @Valid @RequestBody ChangeStatus request) {
-    return ApiResponse.ok(orders.changeStatus(id, request.status()));
+    return ApiResponse.ok(orders.changeStatus(id, request.status(), request.restock()));
   }
 
   @GetMapping("/summary")

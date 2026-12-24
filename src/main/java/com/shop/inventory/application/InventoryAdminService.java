@@ -13,7 +13,6 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,7 +33,7 @@ public class InventoryAdminService implements StockSummaryPort {
   public PageResponse<StockRow> list(boolean lowStock, int page, int size) {
     Page<Inventory> rows = lowStock
         ? inventory.findUpTo(StockStatus.LOW, PageRequest.of(page, size, Sort.by("available", "id")))
-        : inventory.findAll((Pageable) PageRequest.of(page, size, Sort.by("id")));
+        : inventory.findByRetiredFalse(PageRequest.of(page, size, Sort.by("id")));
     var names = catalog.variants(rows.map(Inventory::getVariantId).getContent());
     return PageResponse.from(rows.map(r -> toRow(r, names)));
   }
@@ -42,7 +41,7 @@ public class InventoryAdminService implements StockSummaryPort {
   @Override
   @Transactional(readOnly = true)
   public long lowStockVariants() {
-    return inventory.countByAvailableLessThanEqual(StockStatus.LOW);
+    return inventory.countByAvailableLessThanEqualAndRetiredFalse(StockStatus.LOW);
   }
 
   @Transactional

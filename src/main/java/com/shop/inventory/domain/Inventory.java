@@ -29,6 +29,10 @@ public class Inventory extends TenantEntity {
   @Column(nullable = false)
   private int reserved;
 
+  /** The product was removed. Written only by {@code InventoryRepository.retire}, so a sale in progress cannot undo it. */
+  @Column(nullable = false, insertable = false, updatable = false)
+  private boolean retired;
+
   public static Inventory of(Long productId, Long variantId, int initialStock) {
     Preconditions.check(initialStock >= 0, "Initial stock cannot be negative");
     var row = new Inventory();
@@ -61,7 +65,7 @@ public class Inventory extends TenantEntity {
     takeFromReserved(quantity);
   }
 
-  /** Stock counted in or out by hand. */
+  /** Stock counted in or out by hand, or returned from an order. */
   public void adjust(int delta) {
     Preconditions.check(delta != 0, "Change cannot be zero");
     long after = (long) available + delta;
